@@ -4638,48 +4638,6 @@ window.resumeTriDailySession = function(slotId, resumeData) {
         setTimeout(() => { if (gameRunning) window.playNextWord(); }, 800);
     }
 };
-            const tdReal = document.createElement('td');
-            if (typeof window.renderDiffSecure === 'function') {
-                window.renderDiffSecure(tdReal, row.real, row.typed || '');
-            } else {
-                tdReal.textContent = row.real;
-            }
-            const tdWpm = document.createElement('td');
-            tdWpm.style.textAlign = 'center';
-            tdWpm.style.fontWeight = 'bold';
-            tdWpm.style.color = '#ff9800';
-            tdWpm.style.fontSize = '0.85em';
-            tdWpm.textContent = `${row.wpm || window.currentWpm} WPM`;
-
-            const tdPoints = document.createElement('td');
-            tdPoints.style.textAlign = 'center';
-            tdPoints.style.color = row.points > 0 ? "#00ff66" : "#f44336";
-            tdPoints.style.fontWeight = 'bold';
-            tdPoints.textContent = row.points > 0 ? `+${row.points}` : "0";
-
-            tr.appendChild(tdTyped); tr.appendChild(tdReal); tr.appendChild(tdWpm); tr.appendChild(tdPoints);
-            els.tableBody.appendChild(tr);
-        });
-        if (els.tableWrapper) els.tableWrapper.scrollTop = els.tableWrapper.scrollHeight;
-    }
-
-    if (els.scoreDisplay) els.scoreDisplay.textContent = `Punti: ${window.totalScore}`;
-    if (els.wpmDisplay) els.wpmDisplay.textContent = `WPM: ${window.currentWpm}`;
-    if (els.wordIndexDisplay) els.wordIndexDisplay.textContent = `${nextWordIndex + 1} / ${totalWordsCount}`;
-
-    gameRunning = true;
-    inputActive = true;
-    lastWordStartTime = Date.now();
-
-    showToast(`🔄 Sessione ripresa dalla Parola ${nextWordIndex + 1} di ${totalWordsCount}! (+${window.totalScore} pt salvati)`);
-
-    setTimeout(() => {
-        if (gameRunning && typeof playMorseAudio === 'function' && gameWords[nextWordIndex]) {
-            playMorseAudio(gameWords[nextWordIndex].toUpperCase(), window.currentWpm);
-            if (els.permanentGameInput) els.permanentGameInput.focus();
-        }
-    }, 600);
-};
 
 window.startTriDailySession = function(slotId) {
     window.resetGameState();
