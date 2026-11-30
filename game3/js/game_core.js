@@ -2552,9 +2552,19 @@ window.handleWordSubmission = function(userWord, exactKeypressTimestamp = null) 
         }
         if (currentWpm > peakWpm) peakWpm = currentWpm;
     } else if (window.currentMode === 'chars' || (window.currentMode === 'custom_contest' && window.currentCustomContestSettings?.mode === 'chars')) {
-        peakWpm = Math.max(peakWpm || 0, currentWpm);
-
         if (levDist === 0 && !usedReplay) {
+            if (!isFixedSpeed) {
+                const wpmStepSelect = document.getElementById('charsWpmStepSelect');
+                const stepVal = parseFloat(localStorage.getItem('cwgame_pref_chars_wpm_step') || wpmStepSelect?.value || "1");
+                if (!isNaN(stepVal) && stepVal > 0) {
+                    currentWpm += stepVal;
+                    currentWpm = Math.round(currentWpm * 10) / 10;
+                    window.currentWpm = currentWpm;
+                }
+            }
+            if (currentWpm > peakWpm) peakWpm = currentWpm;
+            window.peakWpm = peakWpm;
+
             window.currentStreak++;
             if (!window.isAutoAdvance && typeof window.updateMissionProgress === 'function') {
                 window.updateMissionProgress('count', 1);
