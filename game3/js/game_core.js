@@ -1288,6 +1288,34 @@ window.playNextWord = function() {
         activeWpm = currentWpm;
     }
 
+    // ANTIFRODE ASSOLUTO SFIDA GIORNALIERA / TRIPLA:
+    // Non appena la parola inizia la trasmissione audio, la blocchiamo come GIOCATA!
+    // Se l'utente chiude l'app o interrompe la sfida mentre ascolta la parola, al rientro ripartirà DALLA PAROLA SUCCESSIVA (nextWordIndex = wordIndex + 1).
+    if ((window.currentMode === 'daily_challenge' || window.currentMode === 'tri_daily') && db && window.myId) {
+        const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
+
+        const lockResumeData = {
+            completedWordIndex: wordIndex,
+            nextWordIndex: wordIndex + 1, // Blocca la ripresa sulla parola SUCCESSIVA
+            wordIndex: wordIndex,
+            totalScore: totalScore,
+            currentWpm: currentWpm,
+            peakWpm: peakWpm,
+            matchDetailsArray: matchDetailsArray,
+            ts: Date.now()
+        };
+
+        if (window.currentMode === 'daily_challenge') {
+            try { localStorage.setItem(`cwgame_daily_resume_${todayStr}_${window.myId}`, JSON.stringify(lockResumeData)); } catch(e){}
+            db.ref(`users/${window.myId}/daily_challenge_attempt/${todayStr}/resumeData`).set(lockResumeData).catch(() => {});
+            db.ref(`users/${window.myId}/daily_challenge_attempt/${todayStr}`).update({ played: true }).catch(() => {});
+        } else if (window.currentMode === 'tri_daily' && window.currentTriDailySlotId) {
+            try { localStorage.setItem(`cwgame_tridaily_resume_${todayStr}_${window.currentTriDailySlotId}_${window.myId}`, JSON.stringify(lockResumeData)); } catch(e){}
+            db.ref(`users/${window.myId}/tri_daily_attempt/${todayStr}/${window.currentTriDailySlotId}/resumeData`).set(lockResumeData).catch(() => {});
+            db.ref(`users/${window.myId}/tri_daily_attempt/${todayStr}/${window.currentTriDailySlotId}`).update({ played: true }).catch(() => {});
+        }
+    }
+
     // UI Feedback
     const easyHint = document.getElementById('easyModeHint');
     if (isEasyMode && easyHint) {
