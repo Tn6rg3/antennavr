@@ -4308,9 +4308,6 @@ window.resumeDailyChallengeSession = function(resumeData) {
         setTimeout(() => { if (gameRunning) window.playNextWord(); }, 800);
     }
 };
-    gameRunning = true;
-    window.startGameSequence();
-};
 
 // --- SFIDA TRIPLA GIORNALIERA (MATTINA, POMERIGGIO, SERA) ---
 
