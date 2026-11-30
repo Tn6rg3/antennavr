@@ -244,13 +244,22 @@ window.handleTransition = function(markCount) {
     const acc = Math.max(0, 100 - (Math.abs(markCount - ideal) / ideal * 100));
     if (isDash) state.dashAccs.push(acc); else state.dotAccs.push(acc);
 
-    if (state.autoWpm && !isDash && markCount > 2) {
-        let newUnitBits = (currentUnitBits * 0.95) + (markCount * 0.05);
-        let newWpm = Math.round(1200 / (newUnitBits * 5));
-        newWpm = Math.max(10, Math.min(50, newWpm));
+    // AUTO-TRACKING WPM REATTIVO E PRECISO: Inseguimento tramite mediana degli ultimi impulsi (punti e linee)
+    if (!state.recentDotPulses) state.recentDotPulses = [];
+    const estimatedDotBits = isDash ? (markCount / 3.0) : markCount;
+    state.recentDotPulses.push(estimatedDotBits);
+    if (state.recentDotPulses.length > 12) state.recentDotPulses.shift();
 
-        if (Math.abs(newWpm - state.wpm) >= 1) {
-            state.wpm = newWpm;
+    if (state.autoWpm && state.recentDotPulses.length >= 3) {
+        const sorted = [...state.recentDotPulses].sort((a,b) => a - b);
+        const medianDotBits = sorted[Math.floor(sorted.length / 2)];
+
+        const calculatedWpm = Math.round(1200 / (medianDotBits * 5));
+        const clampedWpm = Math.max(8, Math.min(60, calculatedWpm));
+
+        if (Math.abs(clampedWpm - state.wpm) >= 1) {
+            state.wpm = clampedWpm;
+            state.unitBits = Math.max(4, Math.round(1200 / state.wpm / 5));
             const wpmIn = document.getElementById('realTxWpmInput');
             if (wpmIn) wpmIn.value = state.wpm;
         }
@@ -282,11 +291,11 @@ window.decodeCurrentCode = function() {
 
 window.updateDecodedDisplay = function() {
     const state = window.audioAnalyzerState;
-    const MAX_DISPLAY_CHARS = 100;
+    const MAX_DISPLAY_CHARS = 1000; // Capienza espansa per la vista ingrandita
 
     if (state.autoClear) {
         if (state.decodedText.length >= MAX_DISPLAY_CHARS) {
-            state.decodedText = state.decodedText.substring(state.decodedText.length - 15);
+            state.decodedText = state.decodedText.substring(state.decodedText.length - 100);
         }
     }
 
@@ -296,6 +305,42 @@ window.updateDecodedDisplay = function() {
         el.scrollTop = el.scrollHeight;
     }
 };
+
+window.toggleRealTxFullScreen = function(forceState) {
+    const container = document.getElementById('realTxDecodedTextContainer');
+    const textEl = document.getElementById('realTxDecodedText');
+    const exitBtn = document.getElementById('btnRealTxExitFullScreen');
+    if (!container || !textEl) return;
+
+    const isCurrentlyFS = container.classList.contains('realtx-fullscreen');
+    const shouldBeFS = (forceState !== undefined) ? forceState : !isCurrentlyFS;
+
+    if (shouldBeFS) {
+        container.classList.add('realtx-fullscreen');
+        container.style.cssText = 'position:fixed !important; top:0 !important; left:0 !important; width:100vw !important; height:100vh !important; z-index:99999 !important; background:#000000 !important; padding:16px !important; box-sizing:border-box !important; display:flex !important; flex-direction:column !important; border:none !important; border-radius:0 !important;';
+        textEl.style.cssText = 'width:100% !important; flex:1 !important; height:100% !important; min-height:80vh !important; font-family:"Courier New", Courier, monospace !important; font-size:2em !important; line-height:1.6 !important; color:var(--champ-color) !important; font-weight:bold !important; white-space:pre-wrap !important; overflow-y:auto !important; word-break:break-all !important; background:#000 !important; border:none !important;';
+        if (exitBtn) exitBtn.style.display = 'block';
+        if (typeof showToast === 'function') showToast("🔲 Vista Decodifica a Schermo Intero");
+    } else {
+        container.classList.remove('realtx-fullscreen');
+        container.style.cssText = 'flex-grow:1; min-height:120px; background:#000; border:2px solid var(--champ-color); padding:12px; position:relative; overflow:hidden; margin-top:10px; display:flex; flex-direction:column;';
+        textEl.style.cssText = 'width:100%; flex:1; min-height:80px; font-family:"Courier New", Courier, monospace; font-size:1.4em; color:var(--champ-color); font-weight:bold; white-space:pre-wrap; overflow-y:auto; word-break:break-all; background:#000; box-sizing:border-box;';
+        if (exitBtn) exitBtn.style.display = 'none';
+    }
+};
+
+window.handleRealTxOrientationChange = function() {
+    const realTxScreen = document.getElementById('realTxScreen');
+    if (!realTxScreen || !realTxScreen.classList.contains('active-screen')) return;
+
+    const isLandscape = (window.innerWidth > window.innerHeight && window.innerWidth < 1024);
+    if (isLandscape) {
+        window.toggleRealTxFullScreen(true);
+    }
+};
+
+window.addEventListener('resize', window.handleRealTxOrientationChange);
+window.addEventListener('orientationchange', window.handleRealTxOrientationChange);
 
 window.updateAnalyzerStats = function(reset = false) {
     const state = window.audioAnalyzerState;
