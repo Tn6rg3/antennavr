@@ -1077,6 +1077,12 @@ window.resumeGameSequence = function() {
     isRejoining = false;
     window.isRejoining = false;
 
+    // Sincronizzazione rigorosa delle variabili di gioco con i dati di ripresa
+    if (window.currentWpm) currentWpm = Number(window.currentWpm);
+    if (window.peakWpm) peakWpm = Number(window.peakWpm);
+    if (window.totalScore !== undefined) totalScore = Number(window.totalScore);
+    if (window.wordIndex !== undefined) wordIndex = Number(window.wordIndex);
+
     window.isCoopMode = (window.currentMode === 'conquest');
     if (els.coopArea) els.coopArea.style.display = window.isCoopMode ? 'flex' : 'none';
     if (els.tableWrapper) els.tableWrapper.style.display = window.isCoopMode ? 'none' : 'block';
@@ -1256,6 +1262,9 @@ window.playNextWord = function() {
     if (window.currentMode === 'callsign') currentTone = Math.floor(Math.random() * (700 - 400 + 1)) + 400;
     inputActive = true;
     usedReplay = false;
+
+    if (window.currentWpm) currentWpm = Number(window.currentWpm);
+    if (window.peakWpm) peakWpm = Number(window.peakWpm);
 
     let currentWord = "";
     let activeWpm = currentWpm;

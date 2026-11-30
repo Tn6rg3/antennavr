@@ -4276,9 +4276,10 @@ window.resumeDailyChallengeSession = function(resumeData) {
 
     window.currentMode = 'daily_challenge';
     window.isSinglePlayer = true;
-    window.currentWpm = window.baseWpm = resumeData.currentWpm || 15;
-    window.peakWpm = Math.max(resumeData.peakWpm || 15, window.currentWpm);
-    window.totalScore = resumeData.totalScore || 0;
+    const savedWpm = Number(resumeData.currentWpm || resumeData.wpm || 15);
+    window.currentWpm = window.baseWpm = savedWpm;
+    window.peakWpm = Math.max(resumeData.peakWpm || 15, savedWpm);
+    window.totalScore = Number(resumeData.totalScore) || 0;
 
     wordIndex = nextWordIndex;
     window.wordIndex = nextWordIndex;
@@ -4609,9 +4610,10 @@ window.resumeTriDailySession = function(slotId, resumeData) {
     window.currentMode = 'tri_daily';
     window.currentTriDailySlotId = slotId;
     window.isSinglePlayer = true;
-    window.currentWpm = window.baseWpm = resumeData.currentWpm || 15;
-    window.peakWpm = Math.max(resumeData.peakWpm || 15, window.currentWpm);
-    window.totalScore = resumeData.totalScore || 0;
+    const savedWpm = Number(resumeData.currentWpm || resumeData.wpm || 15);
+    window.currentWpm = window.baseWpm = savedWpm;
+    window.peakWpm = Math.max(resumeData.peakWpm || 15, savedWpm);
+    window.totalScore = Number(resumeData.totalScore) || 0;
 
     wordIndex = nextWordIndex;
     window.wordIndex = nextWordIndex;
