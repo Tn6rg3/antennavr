@@ -2973,10 +2973,21 @@
             </label>
         </div>
 
-        <!-- AREA DECODIFICA -->
-        <div class="box-panel" style="flex-grow:1; min-height:110px; background:#000; border-color:var(--champ-color); padding:15px; position:relative; overflow:hidden; margin-top:10px;">
-            <div id="realTxDecodedText" style="width:100%; height:80px; font-family:'Courier New', Courier, monospace; font-size:1.4em; color:var(--champ-color); font-weight:bold; white-space:pre-wrap; overflow-y:auto; word-break:break-all;">...</div>
-            <div id="realTxStatusLed" style="position:absolute; top:10px; right:15px; width:15px; height:15px; border-radius:50%; background:#333; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>
+        <!-- AREA DECODIFICA ESPANDIBILE E SCHERMO INTERO -->
+        <div id="realTxDecodedTextContainer" class="box-panel" style="flex-grow:1; min-height:120px; background:#000; border:2px solid var(--champ-color); padding:12px; position:relative; overflow:hidden; margin-top:10px; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.75em; color:var(--hint-color); font-weight:bold;">📝 TESTO DECODIFICATO IN TEMPO REALE</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button onclick="window.toggleRealTxFullScreen()" id="btnRealTxFullScreen" title="A Schermo Intero" style="background:rgba(0,255,204,0.15); border:1px solid #00ffcc; color:#00ffcc; font-size:0.75em; font-weight:bold; padding:4px 8px; border-radius:6px; cursor:pointer;">
+                        🔲 SCHERMO INTERO
+                    </button>
+                    <div id="realTxStatusLed" style="width:14px; height:14px; border-radius:50%; background:#333; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>
+                </div>
+            </div>
+            <div id="realTxDecodedText" style="width:100%; flex:1; min-height:80px; font-family:'Courier New', Courier, monospace; font-size:1.4em; color:var(--champ-color); font-weight:bold; white-space:pre-wrap; overflow-y:auto; word-break:break-all; background:#000; box-sizing:border-box;">...</div>
+            <button onclick="window.toggleRealTxFullScreen(false)" id="btnRealTxExitFullScreen" style="display:none; position:fixed; top:12px; right:12px; z-index:100000; background:#f44336; color:#fff; border:none; padding:10px 16px; font-size:0.9em; font-weight:bold; border-radius:8px; cursor:pointer; box-shadow:0 4px 15px rgba(0,0,0,0.5);">
+                🔙 TORNA ALLA VISTA ORIGINALE
+            </button>
         </div>
 
         <!-- CRUSCOTTO PRECISIONE -->
