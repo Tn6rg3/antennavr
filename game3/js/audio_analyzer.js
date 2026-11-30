@@ -306,26 +306,51 @@ window.updateDecodedDisplay = function() {
     }
 };
 
+window.realTxCurrentFontSizeEm = 2.0;
+
+window.adjustRealTxFontSize = function(delta) {
+    let current = window.realTxCurrentFontSizeEm || 2.0;
+    current = Math.max(1.0, Math.min(4.5, Math.round((current + delta) * 10) / 10));
+    window.realTxCurrentFontSizeEm = current;
+
+    const textEl = document.getElementById('realTxDecodedText');
+    if (textEl) textEl.style.fontSize = `${current}em`;
+
+    const valSpan = document.getElementById('realTxFontSizeVal');
+    if (valSpan) valSpan.textContent = `${current.toFixed(1)}em`;
+};
+
 window.toggleRealTxFullScreen = function(forceState) {
     const container = document.getElementById('realTxDecodedTextContainer');
     const textEl = document.getElementById('realTxDecodedText');
-    const exitBtn = document.getElementById('btnRealTxExitFullScreen');
+    const fullBar = document.getElementById('realTxFullScreenBar');
+    const normHeader = document.getElementById('realTxNormalHeader');
     if (!container || !textEl) return;
 
     const isCurrentlyFS = container.classList.contains('realtx-fullscreen');
     const shouldBeFS = (forceState !== undefined) ? forceState : !isCurrentlyFS;
 
+    const fontEm = window.realTxCurrentFontSizeEm || 2.0;
+
     if (shouldBeFS) {
         container.classList.add('realtx-fullscreen');
-        container.style.cssText = 'position:fixed !important; top:0 !important; left:0 !important; width:100vw !important; height:100vh !important; z-index:99999 !important; background:#000000 !important; padding:16px !important; box-sizing:border-box !important; display:flex !important; flex-direction:column !important; border:none !important; border-radius:0 !important;';
-        textEl.style.cssText = 'width:100% !important; flex:1 !important; height:100% !important; min-height:80vh !important; font-family:"Courier New", Courier, monospace !important; font-size:2em !important; line-height:1.6 !important; color:var(--champ-color) !important; font-weight:bold !important; white-space:pre-wrap !important; overflow-y:auto !important; word-break:break-all !important; background:#000 !important; border:none !important;';
-        if (exitBtn) exitBtn.style.display = 'block';
+        container.style.cssText = 'position:fixed !important; top:0 !important; left:0 !important; width:100vw !important; height:100vh !important; z-index:99999 !important; background:#000000 !important; padding:12px !important; box-sizing:border-box !important; display:flex !important; flex-direction:column !important; border:none !important; border-radius:0 !important;';
+        textEl.style.cssText = `width:100% !important; flex:1 !important; height:100% !important; font-family:"Courier New", Courier, monospace !important; font-size:${fontEm}em !important; line-height:1.5 !important; color:var(--champ-color) !important; font-weight:bold !important; white-space:pre-wrap !important; overflow-y:auto !important; word-break:break-all !important; background:#000 !important; border:none !important; margin:0 !important; padding:4px !important;`;
+
+        if (fullBar) fullBar.style.display = 'flex';
+        if (normHeader) normHeader.style.display = 'none';
+
+        const valSpan = document.getElementById('realTxFontSizeVal');
+        if (valSpan) valSpan.textContent = `${fontEm.toFixed(1)}em`;
+
         if (typeof showToast === 'function') showToast("🔲 Vista Decodifica a Schermo Intero");
     } else {
         container.classList.remove('realtx-fullscreen');
         container.style.cssText = 'flex-grow:1; min-height:120px; background:#000; border:2px solid var(--champ-color); padding:12px; position:relative; overflow:hidden; margin-top:10px; display:flex; flex-direction:column;';
         textEl.style.cssText = 'width:100%; flex:1; min-height:80px; font-family:"Courier New", Courier, monospace; font-size:1.4em; color:var(--champ-color); font-weight:bold; white-space:pre-wrap; overflow-y:auto; word-break:break-all; background:#000; box-sizing:border-box;';
-        if (exitBtn) exitBtn.style.display = 'none';
+
+        if (fullBar) fullBar.style.display = 'none';
+        if (normHeader) normHeader.style.display = 'flex';
     }
 };
 
