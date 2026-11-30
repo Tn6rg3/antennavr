@@ -958,6 +958,8 @@ async function initGame() {
     if (document.getElementById('autoAdvanceCheckbox')) document.getElementById('autoAdvanceCheckbox').checked = localStorage.getItem('cwgame_pref_auto_advance') === 'true';
     if (document.getElementById('autoAdvanceDelaySelect')) document.getElementById('autoAdvanceDelaySelect').value = localStorage.getItem('cwgame_pref_auto_advance_delay') || "5";
     if (document.getElementById('charsAutoDelaySelect')) document.getElementById('charsAutoDelaySelect').value = localStorage.getItem('cwgame_pref_chars_auto_delay') || "0.3";
+    if (document.getElementById('charsWpmStepSelect')) document.getElementById('charsWpmStepSelect').value = localStorage.getItem('cwgame_pref_chars_wpm_step') || "1";
+    if (document.getElementById('groupCharSetInput')) document.getElementById('groupCharSetInput').value = localStorage.getItem('cwgame_pref_group_charset') || "letters";
 
     // SALVATAGGIO AUTOMATICO DELLE PREFERENZE PER OGNI SINGOLA MODALITÀ
     const savePref = () => {
@@ -978,6 +980,11 @@ async function initGame() {
     document.getElementById('autoAdvanceCheckbox')?.addEventListener('change', (e) => localStorage.setItem('cwgame_pref_auto_advance', e.target.checked));
     document.getElementById('autoAdvanceDelaySelect')?.addEventListener('change', (e) => localStorage.setItem('cwgame_pref_auto_advance_delay', e.target.value));
     document.getElementById('charsAutoDelaySelect')?.addEventListener('change', (e) => localStorage.setItem('cwgame_pref_chars_auto_delay', e.target.value));
+    document.getElementById('charsWpmStepSelect')?.addEventListener('change', (e) => localStorage.setItem('cwgame_pref_chars_wpm_step', e.target.value));
+    document.getElementById('groupCharSetInput')?.addEventListener('change', (e) => {
+        localStorage.setItem('cwgame_pref_group_charset', e.target.value);
+        savePref();
+    });
     document.getElementById('charsGroupLengthInput')?.addEventListener('change', () => window.checkGameTypeUI?.());
 
     isChatCwEnabled = localStorage.getItem(STORAGE_CHAT_CW_ENABLED) === 'true';

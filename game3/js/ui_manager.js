@@ -143,6 +143,7 @@ window.checkGameTypeUI = function() {
         groupCharSet: document.getElementById('groupCharSetContainer'),
         charsGroupLength: document.getElementById('charsGroupLengthContainer'),
         charsAutoDelay: document.getElementById('charsAutoDelayContainer'),
+        charsWpmStep: document.getElementById('charsWpmStepContainer'),
         charsWeightKeyboard: document.getElementById('charsWeightKeyboardContainer'),
         koch: document.getElementById('setupKochLevelContainer'),
         memoryCards: document.getElementById('memoryCardCountContainer'),
@@ -168,6 +169,7 @@ window.checkGameTypeUI = function() {
     const groupLengthVal = parseInt(document.getElementById('charsGroupLengthInput')?.value) || 1;
     if (containers.charsGroupLength) containers.charsGroupLength.style.display = (selectedMode === 'chars') ? 'block' : 'none';
     if (containers.charsAutoDelay) containers.charsAutoDelay.style.display = (selectedMode === 'chars' && groupLengthVal === 1) ? 'flex' : 'none';
+    if (containers.charsWpmStep) containers.charsWpmStep.style.display = (selectedMode === 'chars') ? 'flex' : 'none';
     if (containers.charsWeightKeyboard) {
         const isCharsMode = (selectedMode === 'chars');
         containers.charsWeightKeyboard.style.display = isCharsMode ? 'block' : 'none';
