@@ -4216,16 +4216,36 @@ window.reopenDailyChallenge = function() {
         });
 
         const attemptObj = attemptSnap.exists() ? attemptSnap.val() : {};
-        const resumeData = attemptObj.resumeData || null;
 
         if (playedAndScoredToday || attemptObj.completed) {
             alert("🏆 Hai già completato la Sfida Giornaliera di oggi!\nI record della Sfida Giornaliera si calcolano su una singola prova al giorno.");
             return;
         }
 
+        // Recuperiamo i dati di ripresa sincronizzati (da LocalStorage e Firebase)
+        const localDataStr = localStorage.getItem(`cwgame_daily_resume_${today}_${myId}`);
+        let localResumeData = null;
+        if (localDataStr) {
+            try { localResumeData = JSON.parse(localDataStr); } catch(e){}
+        }
+        const fbResumeData = attemptObj.resumeData || null;
+
+        let resumeData = null;
+        if (localResumeData && fbResumeData) {
+            resumeData = (localResumeData.ts >= (fbResumeData.ts || 0)) ? localResumeData : fbResumeData;
+        } else {
+            resumeData = localResumeData || fbResumeData;
+        }
+
         if (resumeData) {
-            const nextWordIndex = (Number(resumeData.wordIndex) || 0) + 2;
-            if (confirm(`⚠️ Hai una Sfida Giornaliera interrotta alla parola ${nextWordIndex - 1}/20!\n\nVuoi riprendere la sfida dalla parola ${nextWordIndex}/20?`)) {
+            const nextIdx = (resumeData.nextWordIndex !== undefined)
+                ? Number(resumeData.nextWordIndex)
+                : (Number(resumeData.wordIndex !== undefined ? resumeData.wordIndex : -1) + 1);
+
+            const displayInterruptedNum = Math.max(1, nextIdx);
+            const displayNextNum = nextIdx + 1;
+
+            if (confirm(`⚠️ Hai una Sfida Giornaliera interrotta alla parola ${displayInterruptedNum}/20!\n\nVuoi riprendere la sfida dalla parola ${displayNextNum}/20?`)) {
                 window.resumeDailyChallengeSession(resumeData);
                 return;
             }
@@ -4243,7 +4263,10 @@ window.resumeDailyChallengeSession = function(resumeData) {
     if (!resumeData) return;
     window.resetGameState();
 
-    const nextWordIndex = (Number(resumeData.wordIndex) || 0) + 1; // Salta la parola interrotta e passa alla successiva
+    const nextWordIndex = (resumeData.nextWordIndex !== undefined)
+        ? Number(resumeData.nextWordIndex)
+        : (Number(resumeData.wordIndex !== undefined ? resumeData.wordIndex : -1) + 1);
+
     const totalWordsCount = 20;
 
     if (nextWordIndex >= totalWordsCount) {
@@ -4256,15 +4279,20 @@ window.resumeDailyChallengeSession = function(resumeData) {
     window.currentWpm = window.baseWpm = resumeData.currentWpm || 15;
     window.peakWpm = Math.max(resumeData.peakWpm || 15, window.currentWpm);
     window.totalScore = resumeData.totalScore || 0;
+
     wordIndex = nextWordIndex;
     window.wordIndex = nextWordIndex;
     window.requestedWordCount = totalWordsCount;
+
     matchDetailsArray = resumeData.matchDetailsArray || [];
     window.matchDetailsArray = matchDetailsArray;
     window.currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
 
     roomCode = "SOLO_DAILY_" + window.myId;
+    window.roomCode = roomCode;
+
     gameWords = window.getDailyWords(totalWordsCount);
+    window.gameWords = gameWords;
 
     if (els.permanentGameInput) {
         els.permanentGameInput.value = "";
@@ -4272,7 +4300,14 @@ window.resumeDailyChallengeSession = function(resumeData) {
         setTimeout(() => els.permanentGameInput.focus(), 500);
     }
 
-    window.showScreen('gameArea');
+    if (typeof window.resumeGameSequence === 'function') {
+        window.resumeGameSequence();
+    } else {
+        window.showScreen('gameArea');
+        gameRunning = true;
+        setTimeout(() => { if (gameRunning) window.playNextWord(); }, 800);
+    }
+};
     gameRunning = true;
     window.startGameSequence();
 };
@@ -4357,10 +4392,24 @@ window.renderTriDailyHubCards = function() {
             nameB.textContent = s.name;
             topRow.appendChild(nameB);
 
-            const badgeSpan = document.createElement('span');
-            badgeSpan.style.cssText = "font-weight:bold; font-size:0.8em; float:right;";
-            const resumeData = slotObj.resumeData || null;
-            const resumeNextIndex = resumeData ? (Number(resumeData.wordIndex) + 2) : 1;
+            // Recuperiamo i dati di ripresa sincronizzati (da LocalStorage e Firebase)
+            const localDataStr = localStorage.getItem(`cwgame_tridaily_resume_${todayStr}_${s.id}_${window.myId}`);
+            let localResumeData = null;
+            if (localDataStr) {
+                try { localResumeData = JSON.parse(localDataStr); } catch(e){}
+            }
+            const fbResumeData = slotObj.resumeData || null;
+
+            let resumeData = null;
+            if (localResumeData && fbResumeData) {
+                resumeData = (localResumeData.ts >= (fbResumeData.ts || 0)) ? localResumeData : fbResumeData;
+            } else {
+                resumeData = localResumeData || fbResumeData;
+            }
+
+            const resumeNextIndex = (resumeData && resumeData.nextWordIndex !== undefined)
+                ? (Number(resumeData.nextWordIndex) + 1)
+                : (resumeData ? (Number(resumeData.wordIndex !== undefined ? resumeData.wordIndex : -1) + 2) : 1);
 
             const isCurrentSlotActive = (currentSlot.id === s.id);
 
@@ -4531,12 +4580,25 @@ window.resumeTriDailySession = function(slotId, resumeData) {
 
     const todayStr = window.getLocalDateString();
 
-    // Se resumeData e nullo/mancante (es. interruzione al primissimo tentativo), creiamo la struttura base di ripresa da parola 1
+    // Sincronizziamo con i dati locali piu recenti se disponibili
+    const localDataStr = localStorage.getItem(`cwgame_tridaily_resume_${todayStr}_${slotId}_${window.myId}`);
+    if (localDataStr) {
+        try {
+            const localObj = JSON.parse(localDataStr);
+            if (localObj && (!resumeData || localObj.ts >= (resumeData.ts || 0))) {
+                resumeData = localObj;
+            }
+        } catch(e){}
+    }
+
     if (!resumeData) {
         resumeData = { wordIndex: -1, currentWpm: 15, peakWpm: 15, totalScore: 0, matchDetailsArray: [] };
     }
 
-    const nextWordIndex = Math.max(0, (Number(resumeData.wordIndex) || -1) + 1);
+    const nextWordIndex = (resumeData.nextWordIndex !== undefined)
+        ? Number(resumeData.nextWordIndex)
+        : Math.max(0, (Number(resumeData.wordIndex !== undefined ? resumeData.wordIndex : -1) + 1));
+
     const totalWordsCount = (slotId === 'morning' ? 10 : slotId === 'afternoon' ? 15 : 20);
 
     if (nextWordIndex >= totalWordsCount) {
@@ -4550,34 +4612,35 @@ window.resumeTriDailySession = function(slotId, resumeData) {
     window.currentWpm = window.baseWpm = resumeData.currentWpm || 15;
     window.peakWpm = Math.max(resumeData.peakWpm || 15, window.currentWpm);
     window.totalScore = resumeData.totalScore || 0;
+
     wordIndex = nextWordIndex;
     window.wordIndex = nextWordIndex;
     window.requestedWordCount = totalWordsCount;
+
     matchDetailsArray = resumeData.matchDetailsArray || [];
     window.matchDetailsArray = matchDetailsArray;
     window.currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
 
-    roomCode = "SOLO_TRI_" + window.myId;
-    gameWords = window.getTriDailyWords(window.requestedWordCount);
+    roomCode = "SOLO_TRI_" + slotId + "_" + window.myId;
+    window.roomCode = roomCode;
+
+    gameWords = window.getTriDailyWords(totalWordsCount);
+    window.gameWords = gameWords;
 
     if (els.permanentGameInput) {
         els.permanentGameInput.value = "";
         els.permanentGameInput.disabled = false;
+        setTimeout(() => els.permanentGameInput.focus(), 500);
     }
 
-    if (typeof window.showScreen === 'function') {
+    if (typeof window.resumeGameSequence === 'function') {
+        window.resumeGameSequence();
+    } else {
         window.showScreen('gameArea');
-        if (typeof window.startCountdownSequence === 'function') {
-            window.startCountdownSequence();
-        }
+        gameRunning = true;
+        setTimeout(() => { if (gameRunning) window.playNextWord(); }, 800);
     }
-
-    // Ricostruiamo la tabella delle parole già svolte
-    if (els.tableBody) {
-        els.tableBody.innerHTML = '';
-        window.matchDetailsArray.forEach(row => {
-            const tr = document.createElement('tr');
-            const tdTyped = document.createElement('td'); tdTyped.textContent = row.typed || "-";
+};
             const tdReal = document.createElement('td');
             if (typeof window.renderDiffSecure === 'function') {
                 window.renderDiffSecure(tdReal, row.real, row.typed || '');
