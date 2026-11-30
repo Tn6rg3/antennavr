@@ -4410,6 +4410,9 @@ window.renderTriDailyHubCards = function() {
 
             const isCurrentSlotActive = (currentSlot.id === s.id);
 
+            const badgeSpan = document.createElement('span');
+            badgeSpan.style.cssText = "font-weight:bold; font-size:0.8em; float:right;";
+
             if (isWithdrawn) {
                 badgeSpan.style.color = "#f44336";
                 badgeSpan.textContent = "🏃 Rinunciata";
