@@ -2976,14 +2976,14 @@
         <!-- AREA DECODIFICA ESPANDIBILE E SCHERMO INTERO -->
         <div id="realTxDecodedTextContainer" class="box-panel" style="flex-grow:1; min-height:120px; background:#000; border:2px solid var(--champ-color); padding:12px; position:relative; overflow:hidden; margin-top:10px; display:flex; flex-direction:column;">
             <!-- BARRA STRUMENTI SCHERMO INTERO (VISIBILE SOLO IN FULLSCREEN) -->
-            <div id="realTxFullScreenBar" style="display:none; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.95); padding:6px 10px; border-bottom:1px solid #00bcd4; margin-bottom:8px; flex-shrink:0; width:100%; box-sizing:border-box; gap:8px; flex-wrap:nowrap;">
-                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                    <span style="font-size:0.8em; color:#00ffcc; font-weight:bold;">FONT:</span>
-                    <button onclick="window.adjustRealTxFontSize(-0.2)" title="Riduci Font" style="background:#222; border:1px solid #00bcd4; color:#fff; font-size:1.1em; font-weight:bold; padding:3px 12px; border-radius:6px; cursor:pointer;">-</button>
+            <div id="realTxFullScreenBar" style="display:none; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.95); padding:6px 10px; border-bottom:1px solid #00bcd4; margin-bottom:8px; flex-shrink:0; width:100% !important; box-sizing:border-box !important; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex:0 0 auto !important; width:auto !important;">
+                    <span style="font-size:0.85em; color:#00ffcc; font-weight:bold; white-space:nowrap;">FONT:</span>
+                    <button onclick="window.adjustRealTxFontSize(-0.2)" title="Riduci Font" style="background:#222 !important; border:1px solid #00bcd4 !important; color:#fff !important; font-size:1.2em !important; font-weight:bold !important; padding:2px 14px !important; border-radius:6px !important; cursor:pointer !important; width:auto !important; min-width:auto !important; margin:0 !important; flex:0 0 auto !important;">-</button>
                     <span id="realTxFontSizeVal" style="font-size:0.85em; color:#fff; font-weight:bold; min-width:32px; text-align:center;">2.0em</span>
-                    <button onclick="window.adjustRealTxFontSize(0.2)" title="Aumenta Font" style="background:#222; border:1px solid #00bcd4; color:#fff; font-size:1.1em; font-weight:bold; padding:3px 12px; border-radius:6px; cursor:pointer;">+</button>
+                    <button onclick="window.adjustRealTxFontSize(0.2)" title="Aumenta Font" style="background:#222 !important; border:1px solid #00bcd4 !important; color:#fff !important; font-size:1.2em !important; font-weight:bold !important; padding:2px 14px !important; border-radius:6px !important; cursor:pointer !important; width:auto !important; min-width:auto !important; margin:0 !important; flex:0 0 auto !important;">+</button>
                 </div>
-                <button onclick="window.toggleRealTxFullScreen(false)" style="background:#f44336; color:#fff; border:none; padding:6px 12px; font-size:0.85em; font-weight:bold; border-radius:6px; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                <button onclick="window.toggleRealTxFullScreen(false)" style="background:#f44336 !important; color:#fff !important; border:none !important; padding:6px 14px !important; font-size:0.85em !important; font-weight:bold !important; border-radius:6px !important; cursor:pointer !important; white-space:nowrap !important; width:auto !important; min-width:auto !important; flex:0 0 auto !important; margin:0 !important;">
                     🔙 ESCI
                 </button>
             </div>
