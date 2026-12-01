@@ -2954,47 +2954,6 @@ window.initCustomContestRealtimeListener = function() {
         } else {
             banner.style.display = 'none';
         }
-
-        if (!banner) return;
-
-        const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
-
-        const dNow = new Date();
-        const nowH = String(dNow.getHours()).padStart(2, '0');
-        const nowM = String(dNow.getMinutes()).padStart(2, '0');
-        const nowStr = `${nowH}:${nowM}`; // "HH:MM" in orario locale italiano
-
-        const contestDate = settings.date ? String(settings.date).trim() : todayStr;
-        const isToday = (contestDate === todayStr);
-
-        const startTimeClean = settings.startTime ? String(settings.startTime).trim().slice(0, 5) : "00:00";
-        const endTimeClean = settings.endTime ? String(settings.endTime).trim().slice(0, 5) : "23:59";
-
-        const isTimeWindowActive = (nowStr >= startTimeClean && nowStr <= endTimeClean);
-        const contestId = settings.contestId || 'default';
-        const alreadyPlayed = (localStorage.getItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`) === 'true');
-        const isDismissed = (sessionStorage.getItem(`cwgame_custom_contest_dismissed_${contestId}`) === 'true' || sessionStorage.getItem('cwgame_custom_contest_dismissed_active') === 'true');
-
-        window.activeCustomContestSettings = settings;
-
-        if (settings.enabled && isToday && isTimeWindowActive && !alreadyPlayed && !isDismissed) {
-            banner.style.display = 'block';
-            if (bannerTitle) bannerTitle.textContent = settings.title || "🏆 SFIDA SPECIALE ATTIVA!";
-            const detailText = (settings.mode === 'chars') ? 'Ad oltranza (max 5 errori)' : `${settings.words || 20} Parole`;
-            if (bannerInfo) bannerInfo.textContent = `⏰ Dalle ${startTimeClean} alle ${endTimeClean} | 1 Sola Prova | ${detailText}`;
-
-            // Controllo incrociato su Firebase per verificare se l'utente ha già giocato da un altro dispositivo (PC / Mobile)
-            if (db && window.myId) {
-                db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).once('value', attSnap => {
-                    if (attSnap.exists() && attSnap.val() && (attSnap.val().played || attSnap.val().completed)) {
-                        localStorage.setItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`, 'true');
-                        banner.style.display = 'none';
-                    }
-                }).catch(() => {});
-            }
-        } else {
-            banner.style.display = 'none';
-        }
     };
 
     db.ref('activity/custom_contest_settings').on('value', handleSettings);
