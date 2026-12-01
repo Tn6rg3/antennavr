@@ -2888,7 +2888,12 @@ window.initCustomContestRealtimeListener = function() {
     let lastSnap = null;
 
     const handleSettings = async (snap) => {
-        if (snap && snap.exists()) lastSnap = snap;
+        if (snap && snap.exists()) {
+            lastSnap = snap;
+        } else if (snap && !snap.exists()) {
+            lastSnap = null;
+        }
+
         const settings = lastSnap && lastSnap.exists() ? (lastSnap.val() || {}) : {};
         const banner = document.getElementById('customContestHomeBanner');
         const bannerTitle = document.getElementById('customContestBannerTitle');
@@ -2911,6 +2916,13 @@ window.initCustomContestRealtimeListener = function() {
         }
 
         if (!banner) return;
+
+        // Se la sfida e stata eliminata o non e configurata su Firebase, nascondiamo subito il banner!
+        if (!settings || !settings.contestId || settings.enabled === false || !settings.title) {
+            banner.style.display = 'none';
+            window.activeCustomContestSettings = null;
+            return;
+        }
 
         const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
 
