@@ -2694,7 +2694,9 @@ window.loadCustomContestIntoAdminForm = function(contestId) {
     db.ref(`activity/custom_contests_history/${contestId}`).once('value', snap => {
         if (snap.exists()) {
             const item = snap.val() || {};
-            if (document.getElementById('adminCustomContestEnableCheckbox')) document.getElementById('adminCustomContestEnableCheckbox').checked = (item.enabled !== false);
+            if (document.getElementById('adminCustomContestEnableCheckbox')) {
+                document.getElementById('adminCustomContestEnableCheckbox').checked = (item.allUsersEnabled !== false && item.allUsersEnabled !== undefined ? item.allUsersEnabled : (item.enabled !== false));
+            }
             if (document.getElementById('adminCustomContestTitle')) document.getElementById('adminCustomContestTitle').value = item.title || "";
             if (document.getElementById('adminCustomContestDate')) document.getElementById('adminCustomContestDate').value = item.date || "";
             if (document.getElementById('adminCustomContestStart')) document.getElementById('adminCustomContestStart').value = item.startTime || "15:00";
@@ -2713,14 +2715,11 @@ window.saveAdminCustomContestSettings = function() {
 
     window.isEditingCustomContestForm = false; // Sblocca la sincronizzazione automatica dopo il salvataggio
 
-    const enableEl = document.getElementById('adminCustomContestEnableCheckbox');
-    if (enableEl) enableEl.checked = true;
-
-    const enabled = true;
+    const allUsersEnabled = !!document.getElementById('adminCustomContestEnableCheckbox')?.checked;
     const title = document.getElementById('adminCustomContestTitle')?.value.trim() || "🏆 SFIDA SPECIALE FLASH";
     const dateVal = document.getElementById('adminCustomContestDate')?.value.trim() || ((typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0]);
-    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "00:00";
-    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "23:59";
+    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "15:00";
+    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "18:00";
     const mode = document.getElementById('adminCustomContestMode')?.value || "standard";
     const wpm = parseInt(document.getElementById('adminCustomContestWpm')?.value) || 20;
     const words = parseInt(document.getElementById('adminCustomContestWords')?.value) || 20;
@@ -2730,7 +2729,8 @@ window.saveAdminCustomContestSettings = function() {
     localStorage.removeItem(`cwgame_custom_contest_played_${dateVal}_${contestId}`);
 
     const settingsData = {
-        enabled: enabled,
+        allUsersEnabled: allUsersEnabled,
+        enabled: true,
         title: title,
         date: dateVal,
         startTime: startTime,
@@ -2875,7 +2875,7 @@ window.dismissCustomContestBanner = function() {
 
     const settings = window.activeCustomContestSettings;
     if (settings && settings.contestId) {
-        sessionStorage.setItem(`cwgame_custom_contest_dismissed_${settings.contestId}`, 'true');
+        sessionStorage.setItem(`cwgame_custom_contest_played_${settings.contestId}`, 'true');
     } else {
         sessionStorage.setItem('cwgame_custom_contest_dismissed_active', 'true');
     }
@@ -2887,7 +2887,7 @@ window.initCustomContestRealtimeListener = function() {
 
     let lastSnap = null;
 
-    const handleSettings = (snap) => {
+    const handleSettings = async (snap) => {
         if (snap && snap.exists()) lastSnap = snap;
         const settings = lastSnap && lastSnap.exists() ? (lastSnap.val() || {}) : {};
         const banner = document.getElementById('customContestHomeBanner');
@@ -2896,7 +2896,9 @@ window.initCustomContestRealtimeListener = function() {
 
         if (window.isAdmin) {
             if (!window.isEditingCustomContestForm && settings && settings.updatedAt) {
-                if (document.getElementById('adminCustomContestEnableCheckbox')) document.getElementById('adminCustomContestEnableCheckbox').checked = (settings.enabled !== false);
+                if (document.getElementById('adminCustomContestEnableCheckbox')) {
+                    document.getElementById('adminCustomContestEnableCheckbox').checked = (settings.allUsersEnabled !== false && settings.allUsersEnabled !== undefined ? settings.allUsersEnabled : (settings.enabled !== false));
+                }
                 if (document.getElementById('adminCustomContestTitle')) document.getElementById('adminCustomContestTitle').value = settings.title || "";
                 if (document.getElementById('adminCustomContestDate')) document.getElementById('adminCustomContestDate').value = settings.date || "";
                 if (document.getElementById('adminCustomContestStart')) document.getElementById('adminCustomContestStart').value = settings.startTime || "15:00";
@@ -2906,6 +2908,51 @@ window.initCustomContestRealtimeListener = function() {
                 if (document.getElementById('adminCustomContestWords')) document.getElementById('adminCustomContestWords').value = settings.words || 20;
             }
             window.renderAdminCustomContestList?.();
+        }
+
+        if (!banner) return;
+
+        const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
+
+        const dNow = new Date();
+        const nowH = String(dNow.getHours()).padStart(2, '0');
+        const nowM = String(dNow.getMinutes()).padStart(2, '0');
+        const nowStr = `${nowH}:${nowM}`; // "HH:MM" in orario locale italiano
+
+        const contestDate = settings.date ? String(settings.date).trim() : todayStr;
+        const isToday = (contestDate === todayStr);
+
+        const startTimeClean = settings.startTime ? String(settings.startTime).trim().slice(0, 5) : "00:00";
+        const endTimeClean = settings.endTime ? String(settings.endTime).trim().slice(0, 5) : "23:59";
+
+        const isTimeWindowActive = (nowStr >= startTimeClean && nowStr <= endTimeClean);
+        const contestId = settings.contestId || 'default';
+        const alreadyPlayed = (localStorage.getItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`) === 'true');
+        const isDismissed = (sessionStorage.getItem(`cwgame_custom_contest_dismissed_${contestId}`) === 'true' || sessionStorage.getItem('cwgame_custom_contest_dismissed_active') === 'true');
+
+        window.activeCustomContestSettings = settings;
+
+        // Se 'allUsersEnabled' e false, la sfida e visibile SOLO per i Beta Tester / Admin!
+        const isBetaTester = (typeof window.isUserCwgBetaTester === 'function') ? await window.isUserCwgBetaTester() : window.isAdmin;
+        const isUserAllowed = (settings.allUsersEnabled === true || settings.allUsersEnabled === undefined) || isBetaTester;
+
+        if (settings.enabled !== false && isUserAllowed && isToday && isTimeWindowActive && !alreadyPlayed && !isDismissed) {
+            banner.style.display = 'block';
+            if (bannerTitle) bannerTitle.textContent = settings.title || "🏆 SFIDA SPECIALE ATTIVA!";
+            const detailText = (settings.mode === 'chars') ? 'Ad oltranza (max 5 errori)' : `${settings.words || 20} Parole`;
+            if (bannerInfo) bannerInfo.textContent = `⏰ Dalle ${startTimeClean} alle ${endTimeClean} | 1 Sola Prova | ${detailText}`;
+
+            // Controllo incrociato su Firebase per verificare se l'utente ha già giocato da un altro dispositivo (PC / Mobile)
+            if (db && window.myId) {
+                db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).once('value', attSnap => {
+                    if (attSnap.exists() && attSnap.val() && (attSnap.val().played || attSnap.val().completed)) {
+                        localStorage.setItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`, 'true');
+                        banner.style.display = 'none';
+                    }
+                }).catch(() => {});
+            }
+        } else {
+            banner.style.display = 'none';
         }
 
         if (!banner) return;

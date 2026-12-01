@@ -71,9 +71,16 @@ window.switchLBGroup = async function(groupId) {
         } catch(e) {}
     }
 
+    const customSnap = await db.ref('activity/custom_contest_settings').once('value').catch(() => null);
+    const customSettings = (customSnap && customSnap.exists()) ? customSnap.val() : {};
+
     modes.forEach(m => {
         if (m.val === 'cwg_activity_monthly' && !isBetaTester) return;
         if (m.val === 'weekly_callsign' && !isWeeklyBeta) return;
+        if (m.val === 'custom_contest') {
+            const isCustomAllowed = (customSettings.allUsersEnabled === true || customSettings.allUsersEnabled === undefined) || isBetaTester;
+            if (!isCustomAllowed) return;
+        }
 
         const opt = document.createElement('option');
         opt.value = m.val;
