@@ -1240,15 +1240,18 @@ window.playNextWord = function() {
             return window.finishGame();
         }
     } else if (window.currentMode === 'chars' || (window.currentMode === 'custom_contest' && window.currentCustomContestSettings?.mode === 'chars')) {
-        if (window.currentMode === 'custom_contest' && window.charsCurrentErrors >= 5) {
-            console.log("CustomContest Chars: Limite massimo 5 errori raggiunto. Concludo sfida.");
-            return window.finishGame();
+        if (window.currentMode === 'custom_contest') {
+            if (window.charsCurrentErrors >= 5) {
+                console.log("CustomContest Chars: Limite massimo 5 errori raggiunto. Concludo sfida.");
+                return window.finishGame();
+            }
+        } else {
+            if (requestedWordCount > 0 && wordIndex >= requestedWordCount) {
+                console.log(`Chars: Numero caratteri impostato raggiunto (${wordIndex}/${requestedWordCount}). Concludo partita.`);
+                return window.finishGame();
+            }
         }
-        if (requestedWordCount > 0 && wordIndex >= requestedWordCount) {
-            console.log(`Chars: Numero caratteri impostato raggiunto (${wordIndex}/${requestedWordCount}). Concludo partita.`);
-            return window.finishGame();
-        }
-        // Generazione continua di caratteri se l'array sta per terminare
+        // Generazione continua ad oltranza di caratteri se l'array sta per terminare
         if (!gameWords || wordIndex >= gameWords.length - 5) {
             const extraChars = (window.currentMode === 'custom_contest' && typeof window.getCustomContestDeterministicWords === 'function')
                 ? window.getCustomContestDeterministicWords(window.currentCustomContestSettings, 100)
