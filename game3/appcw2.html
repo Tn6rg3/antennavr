@@ -3049,18 +3049,17 @@
     </div>
 </div>
 
-<!-- SCHERMATA: CACCIA QSO (SIMULATORE HF 40M + SO2R STEREO) -->
+<!-- SCHERMATA: CACCIA QSO (SIMULATORE HF 40M) -->
 <div id="cacciaQsoScreen" class="screen">
     <div class="screen-content" style="padding-bottom:80px;">
         <h2 style="color: var(--champ-color); margin-bottom: 8px; display:flex; align-items:center; justify-content:center; gap:8px;">
             📻 Caccia QSO <span style="font-size:0.6em; opacity:0.8; background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:10px;">Banda 40m</span>
         </h2>
 
-        <!-- TAB PROMINENTI SELEZIONE MODALITÀ (S&P | RUN | SO2R) -->
-        <div style="display:flex; justify-content:center; gap:6px; margin-bottom:12px;">
-            <button id="btnSubModeSP" onclick="window.switchCacciaQsoSubMode('search_pounce')" class="btn-success" style="flex:1; padding:10px 4px; font-weight:bold; font-size:0.82em; border-radius:8px; border:2px solid #4caf50; cursor:pointer;">🔍 S&P</button>
-            <button id="btnSubModeRUN" onclick="window.switchCacciaQsoSubMode('run')" class="btn-secondary" style="flex:1; padding:10px 4px; font-weight:bold; font-size:0.82em; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(255,255,255,0.05); color:#aaaaaa; cursor:pointer;">📢 RUN</button>
-            <button id="btnSubModeSO2R" onclick="window.switchCacciaQsoSubMode('so2r')" class="btn-secondary" style="flex:1.2; padding:10px 4px; font-weight:bold; font-size:0.82em; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(255,255,255,0.05); color:#aaaaaa; cursor:pointer;">🎧 SO2R (L/R)</button>
+        <!-- TAB PROMINENTI SELEZIONE MODALITÀ (S&P vs RUN) -->
+        <div style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;">
+            <button id="btnSubModeSP" onclick="window.switchCacciaQsoSubMode('search_pounce')" class="btn-success" style="flex:1; padding:10px 6px; font-weight:bold; font-size:0.88em; border-radius:8px; border:2px solid #4caf50; cursor:pointer;">🔍 S&P (Caccia CQ)</button>
+            <button id="btnSubModeRUN" onclick="window.switchCacciaQsoSubMode('run')" class="btn-secondary" style="flex:1; padding:10px 6px; font-weight:bold; font-size:0.88em; border-radius:8px; border:2px solid #9575cd; background:rgba(149,117,205,0.2); color:#fff; cursor:pointer;">📢 RUN (Chiamo CQ io)</button>
         </div>
 
         <!-- FRONT PANEL RICEVITORE RADIO -->
@@ -3069,7 +3068,7 @@
             <!-- RIGA DISPLAY FREQUENZA E TIMER INTERATTIVO -->
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
                 <div style="background:#000; padding:8px; border-radius:8px; border:1px solid #00ff41; text-align:center;">
-                    <span style="font-size:0.7em; color:#00ff41; display:block; text-transform:uppercase; font-weight:bold;">FREQUENZA VFO (SX)</span>
+                    <span style="font-size:0.7em; color:#00ff41; display:block; text-transform:uppercase; font-weight:bold;">FREQUENZA VFO</span>
                     <b id="cacciaQsoFreqDisplay" style="font-family:'Courier New', monospace; font-size:1.35em; color:#00ff41;">07.034.00 MHz</b>
                 </div>
                 <div id="cacciaQsoTimerBox" onclick="window.cycleCacciaQsoDuration()" style="cursor:pointer; background:#000; padding:8px; border-radius:8px; border:2px solid var(--champ-color); text-align:center;" title="Clicca qui per cambiare la durata (5-30 min)">
@@ -3101,7 +3100,7 @@
                 <button onclick="window.tuneCacciaQsoVfoBy(-1000)" class="btn-secondary" style="flex:1 1 22%; min-width:65px; padding:6px 2px; font-size:0.78em; font-weight:bold;">-1 kHz</button>
                 <button onclick="window.tuneCacciaQsoVfoBy(-100)" class="btn-secondary" style="flex:1 1 22%; min-width:65px; padding:6px 2px; font-size:0.78em; font-weight:bold;">-100 Hz</button>
                 <button onclick="window.tuneCacciaQsoVfoBy(100)" class="btn-secondary" style="flex:1 1 22%; min-width:65px; padding:6px 2px; font-size:0.78em; font-weight:bold;">+100 Hz</button>
-                <button onclick="window.tuneCacciaQsoVfoBy(1000)" class="btn-secondary" style="flex:1 1 22%; min-width:65px; padding:6px 2px; font-size:0.78em; font-weight:bold;">+1 kHz</button>
+                <button onclick="window.tuneCacciaQsoVfoBy(1000)" class="btn-secondary" style="padding:4px 8px; font-size:0.78em; flex:1 1 22%; min-width:65px;">+1 kHz</button>
             </div>
 
             <!-- CONTROLLI VELOCITÀ WPM (MENU A TENDINA 15 - 60 WPM) -->
@@ -3129,7 +3128,7 @@
             </div>
 
             <!-- INPUT TUO NOMINATIVO -->
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                 <div style="flex:1;">
                     <label for="cacciaQsoMyCallInput" style="font-size:0.75em; color:var(--champ-color); font-weight:bold; display:block; margin-bottom:4px; text-align:left;">Tuo Nominativo (Station Call):</label>
                     <input type="text" id="cacciaQsoMyCallInput" aria-label="Tuo Nominativo Radioamatoriale" placeholder="es. IU2XYZ" style="width:100%; height:40px; padding:6px 10px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid var(--champ-color); box-sizing:border-box;">
@@ -3140,80 +3139,24 @@
                 </div>
             </div>
 
-            <!-- ========================================== -->
-            <!-- PANNELLO SINGOLO (USATO IN S&P E RUN MODE) -->
-            <!-- ========================================== -->
-            <div id="cacciaQsoSinglePanel" style="display:block;">
-                <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:6px; margin-bottom:10px; box-sizing:border-box;">
-                    <div>
-                        <label for="cacciaQsoCallInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">1. Stazione (Call)</label>
-                        <input type="text" id="cacciaQsoCallInput" aria-label="Nominativo Stazione" placeholder="es. IS0SSS" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoCallEnter(event, 'left')">
-                    </div>
-                    <div>
-                        <label for="cacciaQsoRstInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">2. RST Rx</label>
-                        <input type="text" id="cacciaQsoRstInput" aria-label="RST Ricevuto" value="5NN" placeholder="5NN" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoRstEnter(event, 'left')">
-                    </div>
-                    <div>
-                        <label for="cacciaQsoNrInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">3. NR Ricevuto</label>
-                        <input type="text" id="cacciaQsoNrInput" aria-label="Numero Progressivo Ricevuto" placeholder="es. 201" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoNrEnter(event, 'left')">
-                    </div>
+            <!-- TRE TEXTBOX STILE MORSE RUNNER (1. STAZIONE - 2. RST RX - 3. NR RX) -->
+            <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:6px; margin-bottom:10px; box-sizing:border-box;">
+                <div>
+                    <label for="cacciaQsoCallInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">1. Stazione (Call)</label>
+                    <input type="text" id="cacciaQsoCallInput" aria-label="Nominativo Stazione" placeholder="es. IS0SSS" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoCallEnter(event)">
                 </div>
-                <div style="display:flex; gap:6px;">
-                    <button id="btnCacciaQsoCallCq" onclick="window.triggerCacciaQsoRunCq('left')" class="btn-secondary" style="display:none; flex:1; height:46px; font-weight:bold; font-size:0.88em; background:#9575cd; color:#fff; border:none; border-radius:8px;">📢 CHIAMA CQ</button>
-                    <button onclick="window.handleCacciaQsoSubmit('left')" class="btn-champ" style="flex:2; height:46px; font-weight:bold; font-size:0.95em; border-radius:8px;">TRASMETTI EXCHANGE & COMPLETA QSO 💬</button>
+                <div>
+                    <label for="cacciaQsoRstInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">2. RST Rx</label>
+                    <input type="text" id="cacciaQsoRstInput" aria-label="RST Ricevuto" value="5NN" placeholder="5NN" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoRstEnter(event)">
+                </div>
+                <div>
+                    <label for="cacciaQsoNrInput" style="font-size:0.75em; color:#00bcd4; font-weight:bold; display:block; margin-bottom:4px; text-align:left;">3. NR Ricevuto</label>
+                    <input type="text" id="cacciaQsoNrInput" aria-label="Numero Progressivo Ricevuto" placeholder="es. 201" style="width:100%; height:42px; padding:6px 8px; font-size:0.95em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #00bcd4; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoNrEnter(event)">
                 </div>
             </div>
-
-            <!-- ========================================== -->
-            <!-- PANNELLO DOPPIO RICEVITORE SO2R (SX / DX)  -->
-            <!-- ========================================== -->
-            <div id="cacciaQsoSo2rPanel" style="display:none; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:10px; margin-top:6px;">
-
-                <!-- ORECCHIO SINISTRO: S&P -->
-                <div style="background:rgba(76,175,80,0.08); border:2px solid #4caf50; border-radius:10px; padding:10px; box-sizing:border-box;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <b style="color:#4caf50; font-size:0.82em;">🎧 SX — S&P (Caccia CQ)</b>
-                        <span id="cacciaQsoFreqDisplay_left" style="font-family:'Courier New', monospace; font-size:0.78em; color:#00ff41; font-weight:bold;">07.034.00 MHz</span>
-                    </div>
-                    <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.4); padding:4px 8px; border-radius:6px; margin-bottom:8px;">
-                        <span style="font-size:0.7em; color:var(--hint-color);">S-Meter SX:</span>
-                        <div style="width:50px; height:24px; background:#222; border:1px solid #444; border-radius:18px 18px 0 0; position:relative; overflow:hidden;">
-                            <div id="cacciaQsoSMeterNeedle_left" style="width:2px; height:20px; background:#4caf50; position:absolute; bottom:0; left:50%; transform-origin:bottom center; transform:rotate(-45deg); transition:transform 0.1s ease-out;"></div>
-                        </div>
-                        <b id="cacciaQsoSMeterText_left" style="font-size:0.8em; color:#4caf50;">S1</b>
-                    </div>
-                    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:4px; margin-bottom:8px;">
-                        <input type="text" id="cacciaQsoCallInput_left" aria-label="Nominativo S&P Sinistra" placeholder="Call SX" style="width:100%; height:38px; padding:4px 6px; font-size:0.88em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #4caf50; box-sizing:border-box;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoCallEnter(event, 'left')">
-                        <input type="text" id="cacciaQsoRstInput_left" aria-label="RST Sinistra" value="5NN" placeholder="5NN" style="width:100%; height:38px; padding:4px; font-size:0.85em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #4caf50; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoRstEnter(event, 'left')">
-                        <input type="text" id="cacciaQsoNrInput_left" aria-label="NR Sinistra" placeholder="NR" style="width:100%; height:38px; padding:4px; font-size:0.85em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #4caf50; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoNrEnter(event, 'left')">
-                    </div>
-                    <button onclick="window.handleCacciaQsoSubmit('left')" class="btn-success" style="width:100%; height:40px; font-weight:bold; font-size:0.82em; border-radius:6px; margin:0;">INVIA / CHIUDI QSO SX 💬</button>
-                </div>
-
-                <!-- ORECCHIO DESTRO: RUN -->
-                <div style="background:rgba(149,117,205,0.1); border:2px solid #9575cd; border-radius:10px; padding:10px; box-sizing:border-box;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <b style="color:#b39ddb; font-size:0.82em;">🎧 DX — RUN (Chiamo CQ)</b>
-                        <span id="cacciaQsoFreqDisplay_right" style="font-family:'Courier New', monospace; font-size:0.78em; color:#b39ddb; font-weight:bold;">07.015.00 MHz</span>
-                    </div>
-                    <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.4); padding:4px 8px; border-radius:6px; margin-bottom:8px;">
-                        <span style="font-size:0.7em; color:var(--hint-color);">S-Meter DX:</span>
-                        <div style="width:50px; height:24px; background:#222; border:1px solid #444; border-radius:18px 18px 0 0; position:relative; overflow:hidden;">
-                            <div id="cacciaQsoSMeterNeedle_right" style="width:2px; height:20px; background:#9575cd; position:absolute; bottom:0; left:50%; transform-origin:bottom center; transform:rotate(-45deg); transition:transform 0.1s ease-out;"></div>
-                        </div>
-                        <b id="cacciaQsoSMeterText_right" style="font-size:0.8em; color:#b39ddb;">S1</b>
-                    </div>
-                    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:4px; margin-bottom:8px;">
-                        <input type="text" id="cacciaQsoCallInput_right" aria-label="Nominativo RUN Destra" placeholder="Call DX" style="width:100%; height:38px; padding:4px 6px; font-size:0.88em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #9575cd; box-sizing:border-box;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoCallEnter(event, 'right')">
-                        <input type="text" id="cacciaQsoRstInput_right" aria-label="RST Destra" value="5NN" placeholder="5NN" style="width:100%; height:38px; padding:4px; font-size:0.85em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #9575cd; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoRstEnter(event, 'right')">
-                        <input type="text" id="cacciaQsoNrInput_right" aria-label="NR Destra" placeholder="NR" style="width:100%; height:38px; padding:4px; font-size:0.85em; text-transform:uppercase; font-weight:bold; background:#ffffff !important; color:#000000 !important; border-radius:6px; border:2px solid #9575cd; box-sizing:border-box; text-align:center;" onkeydown="if(event.key==='Enter'||event.key==='Tab') window.handleCacciaQsoNrEnter(event, 'right')">
-                    </div>
-                    <div style="display:flex; gap:4px;">
-                        <button onclick="window.triggerCacciaQsoRunCq('right')" class="btn-secondary" style="flex:1; height:40px; font-weight:bold; font-size:0.78em; background:#9575cd; color:#fff; border:none; border-radius:6px; margin:0;">📢 CQ DX</button>
-                        <button onclick="window.handleCacciaQsoSubmit('right')" class="btn-champ" style="flex:1.4; height:40px; font-weight:bold; font-size:0.78em; border-radius:6px; margin:0;">INVIA DX 💬</button>
-                    </div>
-                </div>
-
+            <div style="display:flex; gap:6px;">
+                <button id="btnCacciaQsoCallCq" onclick="window.triggerCacciaQsoRunCq()" class="btn-secondary" style="display:none; flex:1; height:46px; font-weight:bold; font-size:0.88em; background:#9575cd; color:#fff; border:none; border-radius:8px;">📢 CHIAMA CQ</button>
+                <button onclick="window.handleCacciaQsoSubmit()" class="btn-champ" style="flex:2; height:46px; font-weight:bold; font-size:0.95em; border-radius:8px;">TRASMETTI EXCHANGE & COMPLETA QSO 💬</button>
             </div>
         </div>
 
