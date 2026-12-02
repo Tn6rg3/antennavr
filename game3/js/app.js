@@ -2718,8 +2718,8 @@ window.saveAdminCustomContestSettings = function() {
     const allUsersEnabled = !!document.getElementById('adminCustomContestEnableCheckbox')?.checked;
     const title = document.getElementById('adminCustomContestTitle')?.value.trim() || "🏆 SFIDA SPECIALE FLASH";
     const dateVal = document.getElementById('adminCustomContestDate')?.value.trim() || ((typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0]);
-    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "00:00";
-    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "23:59";
+    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "15:00";
+    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "18:00";
     const mode = document.getElementById('adminCustomContestMode')?.value || "standard";
     const wpm = parseInt(document.getElementById('adminCustomContestWpm')?.value) || 20;
     const words = parseInt(document.getElementById('adminCustomContestWords')?.value) || 20;
@@ -2727,8 +2727,6 @@ window.saveAdminCustomContestSettings = function() {
     const contestId = `contest_${dateVal.replace(/-/g,'')}_${startTime.replace(':','')}`;
 
     localStorage.removeItem(`cwgame_custom_contest_played_${dateVal}_${contestId}`);
-    sessionStorage.removeItem(`cwgame_custom_contest_dismissed_${contestId}`);
-    sessionStorage.removeItem('cwgame_custom_contest_dismissed_active');
 
     const settingsData = {
         allUsersEnabled: allUsersEnabled,
@@ -2744,32 +2742,19 @@ window.saveAdminCustomContestSettings = function() {
         updatedAt: Date.now()
     };
 
-    const dNow = new Date();
-    const nowH = String(dNow.getHours()).padStart(2, '0');
-    const nowM = String(dNow.getMinutes()).padStart(2, '0');
-    const nowStr = `${nowH}:${nowM}`;
-    const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
-
-    let timeWarning = "";
-    if (dateVal === todayStr && endTime.slice(0, 5) < nowStr) {
-        timeWarning = `\n\n⚠️ NOTA ORARIO: L'ora di fine impostata (${endTime}) risulta già passata rispetto all'orario attuale (${nowStr}). Se desideri che il banner sia visibile adesso, imposta un'ora di fine successiva (es. 23:59)!`;
-    } else if (dateVal !== todayStr) {
-        timeWarning = `\n\n📅 NOTA DATA: La data impostata è il ${dateVal}. Il banner apparirà automaticamente il giorno indicato dalle ore ${startTime}.`;
-    }
-
     Promise.all([
         db.ref('activity/custom_contest_settings').set(settingsData),
         db.ref(`activity/custom_contests_history/${contestId}`).set(settingsData),
         db.ref('appConfig/custom_contest_settings').set(settingsData).catch(() => {})
     ]).then(() => {
         if (typeof showToast === 'function') showToast("✅ Sfida Speciale salvata e pubblicata!");
-        alert(`✅ Sfida Speciale Personalizzata salvata e pubblicata con successo!${timeWarning}`);
+        alert("✅ Sfida Speciale Personalizzata salvata e pubblicata con successo!");
         window.renderAdminCustomContestList?.();
     }).catch(err => {
         console.warn("CustomContest Save Fallback:", err);
         db.ref('activity/custom_contest_settings').set(settingsData).then(() => {
             if (typeof showToast === 'function') showToast("✅ Sfida Speciale salvata!");
-            alert(`✅ Sfida Speciale Personalizzata salvata con successo!${timeWarning}`);
+            alert("✅ Sfida Speciale Personalizzata salvata con successo!");
             window.renderAdminCustomContestList?.();
         }).catch(e2 => {
             alert("Errore salvataggio: " + e2.message);
@@ -2963,9 +2948,7 @@ window.initCustomContestRealtimeListener = function() {
         const isBetaTester = (typeof window.isUserCwgBetaTester === 'function') ? await window.isUserCwgBetaTester() : window.isAdmin;
         const isUserAllowed = (settings.allUsersEnabled === true || settings.allUsersEnabled === undefined) || isBetaTester;
 
-        const isVisibleForAdmin = window.isAdmin && isToday && isTimeWindowActive;
-
-        if (settings.enabled !== false && (isUserAllowed || isVisibleForAdmin) && isToday && isTimeWindowActive && (!alreadyPlayed || window.isAdmin) && (!isDismissed || window.isAdmin)) {
+        if (settings.enabled !== false && isUserAllowed && isToday && isTimeWindowActive && !alreadyPlayed && !isDismissed) {
             banner.style.display = 'block';
             if (bannerTitle) bannerTitle.textContent = settings.title || "🏆 SFIDA SPECIALE ATTIVA!";
             const detailText = (settings.mode === 'chars') ? 'Ad oltranza (max 5 errori)' : `${settings.words || 20} Parole`;
