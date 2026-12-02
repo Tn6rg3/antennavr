@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SO2R CW Contest Simulator — Dual RX + DX Cluster</title>
+<title>SO2R CW Contest Simulator — Dual RX + DX Cluster + Morse Runner Keys</title>
 <style>
   :root {
     --bg: #0b0f14;
@@ -41,7 +41,7 @@
   }
   .brand {
     font-weight: 800;
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     color: var(--amber);
     letter-spacing: 0.5px;
   }
@@ -49,7 +49,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
   .ctrl-group {
     display: flex;
@@ -72,7 +72,7 @@
   }
   .score-pill {
     display: flex;
-    gap: 14px;
+    gap: 12px;
     background: #090d12;
     padding: 6px 12px;
     border-radius: 8px;
@@ -83,7 +83,7 @@
   .btn {
     border: none;
     border-radius: 7px;
-    padding: 8px 12px;
+    padding: 7px 11px;
     font-weight: 700;
     cursor: pointer;
     color: #fff;
@@ -95,7 +95,53 @@
   .btn-sx { background: var(--sx); }
   .btn-dx { background: var(--dx); }
   .btn-amber { background: var(--amber); color: #000; }
+  .btn-cyan { background: var(--cyan); color: #000; }
   .btn-muted { background: #1f2b38; color: var(--text); border: 1px solid var(--border); }
+  .btn-mute-active { background: var(--danger); color: #fff; border: 1px solid #ff7961; }
+
+  /* MORSE RUNNER MACRO BAR (F1-F8) */
+  .macro-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #0f161f;
+    border-bottom: 1px solid var(--border);
+  }
+  .macro-target {
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #1a2430;
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    margin-right: 4px;
+  }
+  .macro-btn {
+    background: #1a2430;
+    color: #e6edf3;
+    border: 1px solid #35475c;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .macro-btn:hover { background: #243344; border-color: var(--amber); }
+  .macro-btn span {
+    background: var(--amber);
+    color: #000;
+    font-size: 0.7rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 800;
+  }
 
   /* MAIN 3-COLUMN SO2R GRID */
   .main-grid {
@@ -117,9 +163,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    transition: box-shadow 0.15s;
   }
   .radio-card.left { border: 2px solid var(--sx); }
   .radio-card.right { border: 2px solid var(--dx); }
+  .radio-card.focused-radio.left { box-shadow: 0 0 18px rgba(76,175,80,0.35); }
+  .radio-card.focused-radio.right { box-shadow: 0 0 18px rgba(149,117,205,0.4); }
+
   .cluster-card {
     background: var(--panel);
     border: 2px solid var(--amber);
@@ -128,15 +178,21 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 540px;
+    max-height: 560px;
   }
 
   .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 8px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .badge {
     font-size: 0.72rem;
@@ -144,10 +200,10 @@
     border-radius: 12px;
     font-weight: 800;
     letter-spacing: 0.5px;
+    white-space: nowrap;
   }
   .badge-sx { background: rgba(76,175,80,0.2); color: var(--sx); border: 1px solid var(--sx); }
   .badge-dx { background: rgba(149,117,205,0.2); color: #c5aeff; border: 1px solid var(--dx); }
-  .badge-amber { background: rgba(255,152,0,0.2); color: var(--amber); border: 1px solid var(--amber); }
 
   /* VFO + S-METER */
   .vfo-display {
@@ -209,10 +265,7 @@
     grid-template-columns: repeat(4, 1fr);
     gap: 5px;
   }
-  .tune-btns button {
-    padding: 6px 2px;
-    font-size: 0.78rem;
-  }
+  .tune-btns button { padding: 6px 2px; font-size: 0.78rem; }
 
   /* STATUS BAR */
   .rx-status {
@@ -257,7 +310,7 @@
   .radio-card.right .entry-field input:focus { outline: none; border-color: var(--dx); box-shadow: 0 0 0 2px rgba(149,117,205,0.3); }
 
   .action-row { display: flex; gap: 6px; }
-  .action-row button { flex: 1; height: 42px; font-size: 0.88rem; }
+  .action-row button { flex: 1; height: 42px; font-size: 0.86rem; }
 
   /* DX CLUSTER */
   .cluster-list {
@@ -329,7 +382,7 @@
   <div class="controls-bar">
     <div class="ctrl-group">
       <label for="myCallInput">MY CALL:</label>
-      <input id="myCallInput" type="text" value="IU2XYZ" style="width:86px;">
+      <input id="myCallInput" type="text" value="IU2XYZ" style="width:84px;">
     </div>
     <div class="ctrl-group">
       <label for="wpmSelect">WPM:</label>
@@ -342,6 +395,7 @@
         <option value="36">36</option>
       </select>
     </div>
+    <button id="btnSwapChannels" class="btn btn-cyan" onclick="toggleSwapChannels()" title="Scambia orecchio sinistro e destro">⇄ SCAMBIA L/R</button>
     <div class="score-pill">
       <span style="color:var(--cyan);">QSO: <b id="statQso">0</b></span>
       <span style="color:var(--amber);">MULT: <b id="statMult">0</b></span>
@@ -352,24 +406,40 @@
   </div>
 </div>
 
+<!-- BARRA TASTI FUNZIONE MORSE RUNNER (F1 - F8) -->
+<div class="macro-bar">
+  <div id="macroTargetBadge" class="macro-target">TX ATTIVA: RADIO 2 (RUN)</div>
+  <button class="macro-btn" onclick="triggerMacro('F1')"><span>F1</span> CQ</button>
+  <button class="macro-btn" onclick="triggerMacro('F2')"><span>F2</span> 5NN NR</button>
+  <button class="macro-btn" onclick="triggerMacro('F3')"><span>F3</span> TU</button>
+  <button class="macro-btn" onclick="triggerMacro('F4')"><span>F4</span> MY CALL</button>
+  <button class="macro-btn" onclick="triggerMacro('F5')"><span>F5</span> HIS CALL</button>
+  <button class="macro-btn" onclick="triggerMacro('F6')"><span>F6</span> NR?</button>
+  <button class="macro-btn" onclick="triggerMacro('F7')"><span>F7</span> ?</button>
+  <button class="macro-btn" onclick="triggerMacro('F8')"><span>F8</span> AGN</button>
+</div>
+
 <!-- MAIN 3-COLUMN SO2R WORKSPACE -->
 <div class="main-grid">
 
-  <!-- RADIO 1: SINISTRA (S&P / MOLTIPLICATORI) -->
-  <div class="radio-card left">
+  <!-- RADIO 1: S&P / MOLTIPLICATORI -->
+  <div id="card_left" class="radio-card left" onclick="setActiveRadio('left')">
     <div class="card-header">
       <div>
-        <strong style="color:var(--sx); font-size:1.05rem;">RADIO 1 — ORECCHIO SINISTRO</strong>
-        <div style="font-size:0.75rem; color:var(--muted);">Caccia Moltiplicatori (S&amp;P + Pile-up)</div>
+        <strong style="color:var(--sx); font-size:1.02rem;">RADIO 1 — S&amp;P (MOLTIPLICATORI)</strong>
+        <div style="font-size:0.74rem; color:var(--muted);">Caccia DX dal Cluster + Pile-up</div>
       </div>
-      <span class="badge badge-sx">CANALE SX (L)</span>
+      <div class="header-right">
+        <span id="earBadge_left" class="badge badge-sx">ORECCHIO SX (L)</span>
+        <button id="btnMute_left" class="btn btn-muted" style="padding:4px 8px; font-size:0.76rem;" onclick="event.stopPropagation(); toggleMute('left')">🔊 ON</button>
+      </div>
     </div>
 
     <div id="freqDisplay_left" class="vfo-display">07.034.00 MHz</div>
 
     <div class="dial-row">
       <div class="smeter-box">
-        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER SX</div>
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER R1</div>
         <div class="smeter-arc"><div id="sMeterNeedle_left" class="smeter-needle"></div></div>
         <b id="sMeterText_left" style="color:var(--sx);">S1</b>
       </div>
@@ -393,21 +463,21 @@
 
     <div class="entry-grid">
       <div class="entry-field">
-        <label for="callInput_left">1. Call DX (Invio = Chiama)</label>
-        <input id="callInput_left" placeholder="es. VP2E" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'call')">
+        <label for="callInput_left">1. Call DX (Invio / F4)</label>
+        <input id="callInput_left" placeholder="es. VP2E" autocomplete="off" onfocus="setActiveRadio('left')" onkeydown="handleEntryKey(event, 'left', 'call')">
       </div>
       <div class="entry-field">
         <label for="rstInput_left">2. RST</label>
-        <input id="rstInput_left" value="5NN" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'rst')">
+        <input id="rstInput_left" value="5NN" autocomplete="off" onfocus="setActiveRadio('left')" onkeydown="handleEntryKey(event, 'left', 'rst')">
       </div>
       <div class="entry-field">
         <label for="nrInput_left">3. NR Rx</label>
-        <input id="nrInput_left" placeholder="042" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'nr')">
+        <input id="nrInput_left" placeholder="042" autocomplete="off" onfocus="setActiveRadio('left')" onkeydown="handleEntryKey(event, 'left', 'nr')">
       </div>
     </div>
 
     <div class="action-row">
-      <button class="btn btn-sx" onclick="callOrSubmit('left')">📡 CHIAMA DX / INVIA EXCHANGE (SX)</button>
+      <button class="btn btn-sx" onclick="callOrSubmit('left')">📡 CHIAMA DX / INVIA EXCHANGE</button>
     </div>
   </div>
 
@@ -423,21 +493,24 @@
     <div id="clusterList" class="cluster-list"></div>
   </div>
 
-  <!-- RADIO 2: DESTRA (RUN MODE) -->
-  <div class="radio-card right">
+  <!-- RADIO 2: RUN MODE -->
+  <div id="card_right" class="radio-card right focused-radio" onclick="setActiveRadio('right')">
     <div class="card-header">
       <div>
-        <strong style="color:#c5aeff; font-size:1.05rem;">RADIO 2 — ORECCHIO DESTRO</strong>
-        <div style="font-size:0.75rem; color:var(--muted);">Modalità RUN (Chiami CQ tu)</div>
+        <strong style="color:#c5aeff; font-size:1.02rem;">RADIO 2 — RUN (CHIAMO CQ)</strong>
+        <div style="font-size:0.74rem; color:var(--muted);">Gestione Pile-up RUN</div>
       </div>
-      <span class="badge badge-dx">CANALE DX (R)</span>
+      <div class="header-right">
+        <span id="earBadge_right" class="badge badge-dx">ORECCHIO DX (R)</span>
+        <button id="btnMute_right" class="btn btn-muted" style="padding:4px 8px; font-size:0.76rem;" onclick="event.stopPropagation(); toggleMute('right')">🔊 ON</button>
+      </div>
     </div>
 
     <div id="freqDisplay_right" class="vfo-display">07.015.00 MHz</div>
 
     <div class="dial-row">
       <div class="smeter-box">
-        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER DX</div>
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER R2</div>
         <div class="smeter-arc"><div id="sMeterNeedle_right" class="smeter-needle"></div></div>
         <b id="sMeterText_right" style="color:#c5aeff;">S1</b>
       </div>
@@ -462,28 +535,28 @@
     <div class="entry-grid">
       <div class="entry-field">
         <label for="callInput_right">1. Call Chiamante</label>
-        <input id="callInput_right" placeholder="es. DL1ABC" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'call')">
+        <input id="callInput_right" placeholder="es. DL1ABC" autocomplete="off" onfocus="setActiveRadio('right')" onkeydown="handleEntryKey(event, 'right', 'call')">
       </div>
       <div class="entry-field">
         <label for="rstInput_right">2. RST</label>
-        <input id="rstInput_right" value="5NN" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'rst')">
+        <input id="rstInput_right" value="5NN" autocomplete="off" onfocus="setActiveRadio('right')" onkeydown="handleEntryKey(event, 'right', 'rst')">
       </div>
       <div class="entry-field">
         <label for="nrInput_right">3. NR Rx</label>
-        <input id="nrInput_right" placeholder="018" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'nr')">
+        <input id="nrInput_right" placeholder="018" autocomplete="off" onfocus="setActiveRadio('right')" onkeydown="handleEntryKey(event, 'right', 'nr')">
       </div>
     </div>
 
     <div class="action-row">
       <button class="btn btn-amber" onclick="triggerRunCq()">📢 CHIAMA CQ (F1)</button>
-      <button class="btn btn-dx" onclick="callOrSubmit('right')">💬 RISPONDI / TU (DX)</button>
+      <button class="btn btn-dx" onclick="callOrSubmit('right')">💬 RISPONDI / TU</button>
     </div>
   </div>
 
 </div>
 
 <div class="hint-bar">
-  Scorciatoie: <b>Alt + ←</b> Focus Radio 1 (SX) | <b>Alt + →</b> Focus Radio 2 (DX) | <b>F1</b> Chiama CQ su Radio 2 (RUN) | <b>Invio / Tab</b> Avanza e trasmetti
+  Scorciatoie: <b>Alt + ←</b> Focus Radio 1 | <b>Alt + →</b> Focus Radio 2 | <b>F1–F8</b> Macro CW sulla radio attiva | <b>Invio / Tab</b> Avanza e trasmetti
 </div>
 
 <!-- LOGBOOK -->
@@ -562,8 +635,11 @@
       vfoAngle: 0,
       stations: [],
       activeStation: null,
-      step: 'IDLE', // IDLE, LISTENING, CALL_MATCHED, COMPLETED
+      step: 'IDLE',
+      muted: false,
       busGain: null,
+      toLeftGain: null,
+      toRightGain: null,
       noiseNode: null,
       noiseGain: null
     };
@@ -573,7 +649,9 @@
     powerOn: false,
     audioCtx: null,
     merger: null,
-    transmitting: null, // null | 'left' | 'right'
+    channelsSwapped: false, // false: R1->SX, R2->DX | true: R1->DX, R2->SX
+    activeRadio: 'right',   // Radio attualmente selezionata per i tasti F1-F8
+    transmitting: null,
     timeRemaining: 600,
     timerId: null,
     audioLoopId: null,
@@ -606,7 +684,142 @@
   }
 
   /* =========================================================
-     AUDIO ENGINE: HARD-SPLIT STEREO (0 = LEFT, 1 = RIGHT)
+     SELEZIONE RADIO ATTIVA, SCAMBIO CANALI L/R E MUTE
+     ========================================================= */
+  window.setActiveRadio = function(side) {
+    state.activeRadio = side;
+    document.getElementById('card_left').classList.toggle('focused-radio', side === 'left');
+    document.getElementById('card_right').classList.toggle('focused-radio', side === 'right');
+    const badge = document.getElementById('macroTargetBadge');
+    if (badge) {
+      badge.textContent = side === 'left' ? 'TX ATTIVA: RADIO 1 (S&P)' : 'TX ATTIVA: RADIO 2 (RUN)';
+      badge.style.borderColor = side === 'left' ? 'var(--sx)' : 'var(--dx)';
+      badge.style.color = side === 'left' ? 'var(--sx)' : '#c5aeff';
+    }
+  };
+
+  function applyStereoMatrix() {
+    if (!state.audioCtx) return;
+    const now = state.audioCtx.currentTime;
+    const r1 = state.radios.left;
+    const r2 = state.radios.right;
+
+    if (r1.busGain) r1.busGain.gain.setValueAtTime(r1.muted ? 0 : 1, now);
+    if (r2.busGain) r2.busGain.gain.setValueAtTime(r2.muted ? 0 : 1, now);
+
+    if (r1.toLeftGain && r1.toRightGain) {
+      r1.toLeftGain.gain.setValueAtTime(state.channelsSwapped ? 0 : 1, now);
+      r1.toRightGain.gain.setValueAtTime(state.channelsSwapped ? 1 : 0, now);
+    }
+    if (r2.toLeftGain && r2.toRightGain) {
+      r2.toLeftGain.gain.setValueAtTime(state.channelsSwapped ? 1 : 0, now);
+      r2.toRightGain.gain.setValueAtTime(state.channelsSwapped ? 0 : 1, now);
+    }
+  }
+
+  window.toggleSwapChannels = function() {
+    state.channelsSwapped = !state.channelsSwapped;
+    applyStereoMatrix();
+
+    const b1 = document.getElementById('earBadge_left');
+    const b2 = document.getElementById('earBadge_right');
+    if (state.channelsSwapped) {
+      b1.textContent = 'ORECCHIO DX (R)';
+      b2.textContent = 'ORECCHIO SX (L)';
+    } else {
+      b1.textContent = 'ORECCHIO SX (L)';
+      b2.textContent = 'ORECCHIO DX (R)';
+    }
+  };
+
+  window.toggleMute = function(side) {
+    const r = state.radios[side];
+    r.muted = !r.muted;
+    applyStereoMatrix();
+
+    const btn = document.getElementById(`btnMute_${side}`);
+    if (r.muted) {
+      btn.textContent = '🔇 MUTE';
+      btn.className = 'btn btn-mute-active';
+    } else {
+      btn.textContent = '🔊 ON';
+      btn.className = 'btn btn-muted';
+    }
+  };
+
+  /* =========================================================
+     TASTI FUNZIONE STILE MORSE RUNNER (F1 - F8)
+     ========================================================= */
+  window.triggerMacro = function(key) {
+    if (!state.powerOn || state.transmitting !== null) return;
+    const side = state.activeRadio;
+    const myCall = getMyCall();
+    const mySer = String(state.mySerial).padStart(3, '0');
+    const callIn = document.getElementById(`callInput_${side}`);
+    const hisCall = callIn ? callIn.value.trim().toUpperCase() : '';
+
+    switch (key) {
+      case 'F1':
+        if (side === 'right') {
+          triggerRunCq();
+        } else {
+          setStatus('left', `TX (F1): CQ TEST ${myCall}`);
+          transmitSidetone('left', `CQ TEST ${myCall} ${myCall} TEST`);
+        }
+        break;
+      case 'F2':
+        setStatus(side, `TX (F2): 5NN ${mySer}`);
+        transmitSidetone(side, `5NN ${mySer}`);
+        break;
+      case 'F3':
+        setStatus(side, `TX (F3): TU ${myCall}`);
+        transmitSidetone(side, `TU ${myCall}`);
+        break;
+      case 'F4':
+        if (side === 'left') {
+          callOrSubmit('left'); // Chiama il DX in S&P
+        } else {
+          setStatus('right', `TX (F4): ${myCall}`);
+          transmitSidetone('right', myCall);
+        }
+        break;
+      case 'F5':
+        if (!hisCall) { setStatus(side, 'F5: Inserisci prima un nominativo.'); return; }
+        setStatus(side, `TX (F5): ${hisCall}`);
+        transmitSidetone(side, hisCall);
+        break;
+      case 'F6':
+        setStatus(side, 'TX (F6): NR?');
+        transmitSidetone(side, 'NR?', () => repeatStationExchange(side));
+        break;
+      case 'F7':
+        setStatus(side, 'TX (F7): ?');
+        transmitSidetone(side, '?', () => repeatStationExchange(side));
+        break;
+      case 'F8':
+        setStatus(side, 'TX (F8): AGN');
+        transmitSidetone(side, 'AGN', () => repeatStationExchange(side));
+        break;
+    }
+  };
+
+  function repeatStationExchange(side) {
+    const r = state.radios[side];
+    if (!state.powerOn || !r.activeStation) return;
+    const st = r.activeStation;
+    st.isPlaying = false;
+    setTimeout(() => {
+      if (!state.powerOn) return;
+      if (r.step === 'CALL_MATCHED') {
+        playMorseOnSide(side, `${st.rst} ${st.serialNum} ${st.serialNum}`, 0, 0.16, null, st);
+      } else {
+        playMorseOnSide(side, `${st.callsign} ${st.callsign}`, 0, 0.16, null, st);
+      }
+    }, 350);
+  }
+
+  /* =========================================================
+     AUDIO ENGINE: HARD-SPLIT STEREO + MATRICE SWAP & MUTE
      ========================================================= */
   function initAudio() {
     if (!state.audioCtx) {
@@ -626,17 +839,23 @@
       state.merger.connect(state.audioCtx.destination);
     }
 
-    ['left', 'right'].forEach((side, chIdx) => {
+    ['left', 'right'].forEach((side) => {
       const r = state.radios[side];
       if (r.busGain) return;
 
       r.busGain = state.audioCtx.createGain();
       r.busGain.channelCount = 1;
       r.busGain.channelCountMode = 'explicit';
-      r.busGain.gain.value = 1.0;
-      r.busGain.connect(state.merger, 0, chIdx); // 0 = SX, 1 = DX
 
-      // Rumore QRN indipendente per canale
+      r.toLeftGain = state.audioCtx.createGain();
+      r.toRightGain = state.audioCtx.createGain();
+
+      r.busGain.connect(r.toLeftGain);
+      r.busGain.connect(r.toRightGain);
+
+      r.toLeftGain.connect(state.merger, 0, 0);  // Canale 0 = SX
+      r.toRightGain.connect(state.merger, 0, 1); // Canale 1 = DX
+
       const bufSize = state.audioCtx.sampleRate * 2;
       const buf = state.audioCtx.createBuffer(1, bufSize, state.audioCtx.sampleRate);
       const data = buf.getChannelData(0);
@@ -659,6 +878,8 @@
       r.noiseGain.connect(r.busGain);
       r.noiseNode.start();
     });
+
+    applyStereoMatrix();
   }
 
   function stopAudio() {
@@ -667,6 +888,8 @@
       clearSideAudio(side);
       if (r.noiseNode) { try { r.noiseNode.stop(); } catch(e){} r.noiseNode = null; }
       if (r.busGain) { try { r.busGain.disconnect(); } catch(e){} r.busGain = null; }
+      r.toLeftGain = null;
+      r.toRightGain = null;
       r.noiseGain = null;
     });
     if (state.merger) { try { state.merger.disconnect(); } catch(e){} state.merger = null; }
@@ -709,7 +932,6 @@
           if (stationObj && token !== stationObj.playToken) return;
           if (stationObj && state.transmitting === side) return;
 
-          // Calcola attenuazione filtro CW in tempo reale per stazioni RX
           let vol = volume;
           let pitch = 600 + freqHzOffset;
           if (stationObj) {
@@ -759,7 +981,7 @@
     if (!state.powerOn || state.transmitting !== null) return;
     state.transmitting = side;
     setTxLed(side, true);
-    clearSideAudio(side); // Muta RX sul lato in TX
+    clearSideAudio(side);
 
     const pitchOffset = side === 'left' ? 40 : 100;
     playMorseOnSide(side, text, pitchOffset, 0.22, () => {
@@ -770,7 +992,7 @@
   }
 
   /* =========================================================
-     DX CLUSTER & SIMULAZIONE PILE-UP SU RADIO 1 (SX - S&P)
+     DX CLUSTER & PILE-UP SU RADIO 1 (S&P)
      ========================================================= */
   window.refreshCluster = function() {
     const left = state.radios.left;
@@ -793,13 +1015,10 @@
         qsbSec: 4 + Math.random() * 4,
         playToken: 0,
         isPlaying: false,
-        completed: false,
-        phase: 'CQ', // CQ -> PILEUP -> WORKING_OTHER | WORKING_USER
-        userCalled: false
+        completed: false
       });
     });
 
-    // Ordina per frequenza
     left.stations.sort((a, b) => a.freqHz - b.freqHz);
     renderCluster();
   };
@@ -830,11 +1049,11 @@
 
   function selectClusterSpot(st) {
     const left = state.radios.left;
+    setActiveRadio('left');
     clearSideAudio('left');
     left.vfoFreqHz = st.freqHz;
     left.activeStation = st;
     left.step = st.completed ? 'IDLE' : 'LISTENING';
-    st.userCalled = false;
 
     updateFreqDisplay('left');
     renderCluster();
@@ -844,7 +1063,7 @@
     if (callIn) { callIn.value = st.callsign; callIn.focus(); }
     if (nrIn) nrIn.value = '';
 
-    setStatus('left', `Sintonizzato su ${st.callsign} (${st.country}) — Ascolta CQ e chiama!`);
+    setStatus('left', `Sintonizzato su ${st.callsign} (${st.country}) — Ascolta CQ e chiama (F4 o Invio)!`);
   }
 
   function runSpStationCycle(st) {
@@ -855,18 +1074,15 @@
     const myCall = getMyCall();
 
     if (left.step === 'CALL_MATCHED' && left.activeStation === st) {
-      // Il DX ha risposto a noi!
       playMorseOnSide('left', `${myCall} ${st.rst} ${st.serialNum}`, 0, 0.16, () => {
         st.isPlaying = false;
       }, st);
       return;
     }
 
-    // Ciclo normale DX: chiama CQ -> poi altri OM lo chiamano in pile-up!
     playMorseOnSide('left', `CQ TEST ${st.callsign} ${st.callsign} TEST`, 0, 0.16, () => {
       if (!state.powerOn || st.completed) { st.isPlaying = false; return; }
 
-      // Simula 1-2 OM che chiamano il DX sullo stesso canale (orecchio SX)
       const numOms = Math.min(2, st.pileupLevel);
       const omCalls = [];
       for (let k = 0; k < numOms; k++) {
@@ -884,7 +1100,6 @@
         }, 250 + k * 140);
       }
 
-      // Dopo la finestra di chiamata, se l'utente non ha già preso il DX, il DX lavora un altro OM
       setTimeout(() => {
         if (!state.powerOn || st.completed || (left.activeStation === st && left.step === 'CALL_MATCHED')) {
           st.isPlaying = false;
@@ -903,10 +1118,11 @@
   }
 
   /* =========================================================
-     RADIO 2 (DX - RUN MODE)
+     RADIO 2 (RUN MODE)
      ========================================================= */
   window.triggerRunCq = function() {
     if (!state.powerOn || state.transmitting !== null) return;
+    setActiveRadio('right');
     const right = state.radios.right;
     const myCall = getMyCall();
 
@@ -939,7 +1155,7 @@
       }
 
       right.step = 'LISTENING';
-      setStatus('right', `Pile-up RUN attivo (${right.stations.length} chiamanti su orecchio DX)`);
+      setStatus('right', `Pile-up RUN attivo (${right.stations.length} chiamanti)`);
       right.stations.forEach((st, idx) => {
         setTimeout(() => {
           if (state.powerOn && right.step === 'LISTENING' && !st.completed) {
@@ -985,6 +1201,7 @@
 
   window.callOrSubmit = function(side) {
     if (!state.powerOn || state.transmitting !== null) return;
+    setActiveRadio(side);
     const radio = state.radios[side];
     const callIn = document.getElementById(`callInput_${side}`);
     const rstIn = document.getElementById(`rstInput_${side}`);
@@ -998,7 +1215,6 @@
     const myCall = getMyCall();
     const mySer = String(state.mySerial).padStart(3, '0');
 
-    // SE SIAMO GIA' IN CALL_MATCHED -> CHIUDI QSO E LOGGA
     if (radio.step === 'CALL_MATCHED' && radio.activeStation) {
       const st = radio.activeStation;
       const txText = (side === 'right') ? `TU ${myCall}` : `5NN ${mySer}`;
@@ -1020,7 +1236,7 @@
         state.logbook.unshift({
           num: state.logbook.length + 1,
           time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
-          radio: side === 'left' ? 'SX (S&P)' : 'DX (RUN)',
+          radio: side === 'left' ? 'R1 (S&P)' : 'R2 (RUN)',
           freq: (st.freqHz / 1000).toFixed(1),
           call: st.callsign,
           mult: st.mult,
@@ -1056,9 +1272,7 @@
       return;
     }
 
-    // ALTRIMENTI: CHIAMATA INIZIALE
     if (side === 'left') {
-      // S&P: Chiamiamo il DX sintonizzato e speriamo di battere il pile-up!
       const target = radio.stations.find(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 300);
       setStatus('left', `TX: ${myCall} ... (in attesa risposta DX)`);
 
@@ -1067,7 +1281,6 @@
           setStatus('left', 'Nessuna stazione DX su questa frequenza.');
           return;
         }
-        // Probabilità di bucare il pile-up (più alta se il pile-up è leggero)
         const winChance = target.pileupLevel === 1 ? 0.85 : (target.pileupLevel === 2 ? 0.65 : 0.48);
         if (Math.random() <= winChance) {
           radio.activeStation = target;
@@ -1082,7 +1295,6 @@
         }
       });
     } else {
-      // RUN: Rispondiamo a un chiamante del nostro pile-up
       const cands = radio.stations.filter(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 350);
       let best = null, exact = false, partial = false;
 
@@ -1153,7 +1365,7 @@
             }
           }
         });
-        updateSMeter(side, maxS);
+        updateSMeter(side, r.muted ? 0 : maxS);
       });
     }, 140);
   }
@@ -1209,7 +1421,7 @@
       return Math.atan2(cy - (rect.top + rect.height / 2), cx - (rect.left + rect.width / 2));
     };
 
-    const start = (e) => { dragging = true; lastAngle = getAngle(e); };
+    const start = (e) => { dragging = true; lastAngle = getAngle(e); setActiveRadio(side); };
     const move = (e) => {
       if (!dragging) return;
       const cur = getAngle(e);
@@ -1232,6 +1444,7 @@
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
+      setActiveRadio(side);
       const step = e.deltaY < 0 ? 50 : -50;
       state.radios[side].vfoAngle += (step > 0 ? 0.12 : -0.12);
       tuneVfoBy(side, step);
@@ -1276,7 +1489,7 @@
       <tr>
         <td><b>${r.num}</b></td>
         <td>${r.time}</td>
-        <td style="color:${r.radio.startsWith('SX') ? 'var(--sx)' : '#c5aeff'}; font-weight:700;">${r.radio}</td>
+        <td style="color:${r.radio.startsWith('R1') ? 'var(--sx)' : '#c5aeff'}; font-weight:700;">${r.radio}</td>
         <td>${r.freq}</td>
         <td><b>${r.call}</b></td>
         <td style="color:var(--amber); font-weight:700;">${r.mult}</td>
@@ -1288,7 +1501,7 @@
   }
 
   /* =========================================================
-     POWER & TIMER & SCORCIATOIE
+     POWER, TIMER & TASTIERA (F1-F8 + ALT+FRECCE)
      ========================================================= */
   window.togglePower = function() {
     state.powerOn = !state.powerOn;
@@ -1317,14 +1530,16 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'F1') {
+    if (/^F[1-8]$/.test(e.key)) {
       e.preventDefault();
-      triggerRunCq();
+      triggerMacro(e.key);
     } else if (e.altKey && e.key === 'ArrowLeft') {
       e.preventDefault();
+      setActiveRadio('left');
       document.getElementById('callInput_left').focus();
     } else if (e.altKey && e.key === 'ArrowRight') {
       e.preventDefault();
+      setActiveRadio('right');
       document.getElementById('callInput_right').focus();
     }
   });
@@ -1334,6 +1549,7 @@
   bindDial('right');
   updateFreqDisplay('left');
   updateFreqDisplay('right');
+  setActiveRadio('right');
   refreshCluster();
 })();
 </script>
