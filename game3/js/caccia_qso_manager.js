@@ -1,48 +1,75 @@
-// js/caccia_qso_manager.js - Simulatore Radio HF 40m & Contest "Caccia QSO" (Morse Runner Style: S&P vs RUN Mode)
+// js/caccia_qso_manager.js - Simulatore Radio HF 40m & Contest "Caccia QSO" (S&P, RUN, SO2R Stereo)
 
 (function() {
     'use strict';
 
+    function createRadioState(id, defaultMode, defaultPan, defaultFreqHz) {
+        return {
+            id: id,
+            active: id === 'left',
+            mode: defaultMode,       // 'search_pounce' | 'run'
+            pan: defaultPan,         // -1.0 (sinistra), 0 (centro), +1.0 (destra)
+            vfoFreqHz: defaultFreqHz,
+            vfoKnobAngle: 0,
+            stations: [],
+            currentQsoStep: 'IDLE',  // IDLE, LISTENING, CALL_MATCHED, COMPLETED
+            activeStation: null,
+            pannerNode: null,
+            noiseNode: null,
+            noiseFilter: null,
+            noiseGain: null
+        };
+    }
+
     // State globale della Stazione Radio Caccia QSO
     window.cacciaQsoState = {
         radioOn: false,
-        vfoFreqHz: 7034000, // 7.034.00 MHz in Hz (Banda 40m CW)
-        subMode: 'search_pounce', // 'search_pounce' (S&P) oppure 'run' (RUN Mode)
-        sessionDurationSec: 600, // Predefinito: 10 minuti
+        subMode: 'search_pounce', // 'search_pounce' | 'run' | 'so2r'
+        sessionDurationSec: 600,  // Predefinito: 10 minuti
         timeRemainingSec: 600,
         qsoCompletedCount: 0,
         totalPoints: 0,
-        stations: [],
-        currentQsoStep: 'IDLE', // IDLE, LISTENING, CALL_MATCHED, EXCHANGE_SENT, COMPLETED
-        activeStation: null,
         logbook: [],
         timerInterval: null,
         audioCtx: null,
-        noiseNode: null,
-        noiseFilter: null,
-        noiseGain: null,
-        activeToneOscillators: {},
         isVfoDragging: false,
-        vfoKnobAngle: 0,
         vfoLastTouchAngle: 0,
-        isUserTransmitting: false, // Flag di trasmissione locale operatore
-        mySerialNum: 1
+        transmittingRadio: null,  // null | 'left' | 'right' (Interlock TX)
+        mySerialNum: 1,
+        radios: {
+            left: createRadioState('left', 'search_pounce', 0, 7034000),
+            right: createRadioState('right', 'run', 1.0, 7015000)
+        }
     };
 
     /**
+     * HELPER DOM: Recupera gli elementi input/display corretti in base a modalità e lato ('left' | 'right')
+     */
+    function getRadioElements(side) {
+        const isSo2r = window.cacciaQsoState.subMode === 'so2r';
+        const suffix = isSo2r ? `_${side}` : '';
+
+        return {
+            callInput: document.getElementById(`cacciaQsoCallInput${suffix}`) || document.getElementById('cacciaQsoCallInput'),
+            rstInput: document.getElementById(`cacciaQsoRstInput${suffix}`) || document.getElementById('cacciaQsoRstInput'),
+            nrInput: document.getElementById(`cacciaQsoNrInput${suffix}`) || document.getElementById('cacciaQsoNrInput'),
+            freqDisplay: document.getElementById(`cacciaQsoFreqDisplay${suffix}`) || (side === 'left' ? document.getElementById('cacciaQsoFreqDisplay') : null),
+            sMeterNeedle: document.getElementById(`cacciaQsoSMeterNeedle${suffix}`) || (side === 'left' ? document.getElementById('cacciaQsoSMeterNeedle') : null),
+            sMeterText: document.getElementById(`cacciaQsoSMeterText${suffix}`) || (side === 'left' ? document.getElementById('cacciaQsoSMeterText') : null)
+        };
+    }
+
+    /**
      * UTILITY: PUNTEGGIO DI CORRISPONDENZA TRA INPUT UTENTE E NOMINATIVO STAZIONE
-     * Supporta sia il match posizione-per-posizione sia le sottostringhe (es. suffisso "XYZ" in "IK2XYZ")
      */
     function evaluateCallMatch(inputStr, targetCall) {
         if (!inputStr || !targetCall) return { exact: false, partial: false, score: 0 };
         if (inputStr === targetCall) return { exact: true, partial: true, score: 100 };
 
-        // Match per sottostringa (es. prefisso o suffisso copiato nel pile-up, almeno 2 caratteri)
         if (inputStr.length >= 2 && targetCall.includes(inputStr)) {
             return { exact: false, partial: true, score: 50 + inputStr.length };
         }
 
-        // Match carattere per carattere dalla posizione 0
         let posMatches = 0;
         const minLen = Math.min(inputStr.length, targetCall.length);
         for (let i = 0; i < minLen; i++) {
@@ -61,28 +88,28 @@
      */
     window.getCacciaQsoWpm = function() {
         const inputEl = document.getElementById('cacciaQsoWpmInput');
-        return inputEl ? (parseInt(inputEl.value) || 20) : (window.currentWpm || 20);
+        return inputEl ? (parseInt(inputEl.value, 10) || 20) : (window.currentWpm || 20);
     };
 
     window.changeCacciaQsoWpm = function(delta) {
         const inputEl = document.getElementById('cacciaQsoWpmInput');
         if (!inputEl) return;
-        let current = parseInt(inputEl.value) || 20;
-        let newVal = Math.max(10, Math.min(50, current + delta));
-        inputEl.value = newVal;
+        const current = parseInt(inputEl.value, 10) || 20;
+        inputEl.value = Math.max(10, Math.min(50, current + delta));
         window.updateCacciaQsoWpmSpeed();
     };
 
     window.updateCacciaQsoWpmSpeed = function() {
         const newWpm = window.getCacciaQsoWpm();
-        window.cacciaQsoState.stations.forEach(st => {
-            st.wpm = newWpm;
+        ['left', 'right'].forEach(side => {
+            window.cacciaQsoState.radios[side].stations.forEach(st => {
+                st.wpm = newWpm;
+            });
         });
-        console.log("Caccia QSO: All stations updated to WPM ->", newWpm);
     };
 
     /**
-     * CAMBIO CICLICO DURATA SESSIONE AL CLICK SUL DISPLAY TIMER (5, 10, 15, 20, 25, 30 min)
+     * CAMBIO CICLICO DURATA SESSIONE AL CLICK SUL DISPLAY TIMER (5..30 min)
      */
     window.cycleCacciaQsoDuration = function() {
         const state = window.cacciaQsoState;
@@ -90,12 +117,11 @@
 
         const durations = [5, 10, 15, 20, 25, 30];
         const currentMins = Math.round(state.sessionDurationSec / 60);
-        let nextIdx = (durations.indexOf(currentMins) + 1) % durations.length;
+        const nextIdx = (durations.indexOf(currentMins) + 1) % durations.length;
         const newMins = durations[nextIdx];
 
         state.sessionDurationSec = newMins * 60;
         state.timeRemainingSec = newMins * 60;
-
         window.updateCacciaQsoTimerDisplay();
     };
 
@@ -119,120 +145,177 @@
             myCallInput.value = (window.myName && window.myName !== 'Telegrafista') ? window.myName.toUpperCase() : 'IU2XYZ';
         }
 
-        const rstInput = document.getElementById('cacciaQsoRstInput');
-        if (rstInput) rstInput.value = '5NN';
-
-        const nrInput = document.getElementById('cacciaQsoNrInput');
-        if (nrInput) nrInput.value = '';
-
         const badgeEl = document.getElementById('cacciaQsoMySerialBadge');
         if (badgeEl) badgeEl.textContent = '001';
 
-        const callInput = document.getElementById('cacciaQsoCallInput');
-        if (callInput) callInput.value = '';
+        const state = window.cacciaQsoState;
+        state.sessionDurationSec = 600;
+        state.timeRemainingSec = 600;
+        state.qsoCompletedCount = 0;
+        state.totalPoints = 0;
+        state.mySerialNum = 1;
+        state.logbook = [];
+        state.transmittingRadio = null;
 
-        window.cacciaQsoState.sessionDurationSec = 600;
-        window.cacciaQsoState.timeRemainingSec = 600;
-        window.cacciaQsoState.qsoCompletedCount = 0;
-        window.cacciaQsoState.totalPoints = 0;
-        window.cacciaQsoState.mySerialNum = 1;
-        window.cacciaQsoState.logbook = [];
-        window.cacciaQsoState.currentQsoStep = 'IDLE';
-        window.cacciaQsoState.activeStation = null;
-        window.cacciaQsoState.vfoFreqHz = 7034000;
-        window.cacciaQsoState.vfoKnobAngle = 0;
-        window.cacciaQsoState.isUserTransmitting = false;
+        state.radios.left.vfoFreqHz = 7034000;
+        state.radios.left.vfoKnobAngle = 0;
+        state.radios.right.vfoFreqHz = 7015000;
+        state.radios.right.vfoKnobAngle = 0;
+
+        // Pulizia campi input (singolo + SO2R)
+        ['', '_left', '_right'].forEach(sfx => {
+            const c = document.getElementById(`cacciaQsoCallInput${sfx}`);
+            const r = document.getElementById(`cacciaQsoRstInput${sfx}`);
+            const n = document.getElementById(`cacciaQsoNrInput${sfx}`);
+            if (c) c.value = '';
+            if (r) r.value = '5NN';
+            if (n) n.value = '';
+        });
 
         const subModeSelect = document.getElementById('cacciaQsoSubModeSelect');
-        window.cacciaQsoState.subMode = subModeSelect ? subModeSelect.value : 'search_pounce';
-        window.switchCacciaQsoSubMode(window.cacciaQsoState.subMode);
+        state.subMode = subModeSelect ? subModeSelect.value : 'search_pounce';
+        window.switchCacciaQsoSubMode(state.subMode);
 
         window.updateCacciaQsoTimerDisplay();
-        window.generateCacciaQsoStations();
         window.initCacciaQsoUI();
 
-        // LA RADIO PARTE SPENTA ALL'INGRESSO COME DA REQUISITO
+        // La radio parte spenta all'ingresso
         window.toggleCacciaQsoPower(false);
     };
 
     /**
-     * CAMBIO MODALITÀ OPERATIVA (S&P vs RUN)
+     * CAMBIO MODALITÀ OPERATIVA (S&P | RUN | SO2R)
      */
     window.switchCacciaQsoSubMode = function(newSubMode) {
         const state = window.cacciaQsoState;
         state.subMode = newSubMode;
-        state.currentQsoStep = 'IDLE';
-        state.activeStation = null;
+
+        window.clearCacciaQsoStationAudio();
+
+        const left = state.radios.left;
+        const right = state.radios.right;
+
+        left.currentQsoStep = 'IDLE';
+        left.activeStation = null;
+        right.currentQsoStep = 'IDLE';
+        right.activeStation = null;
 
         const cqBtn = document.getElementById('btnCacciaQsoCallCq');
         const btnSP = document.getElementById('btnSubModeSP');
         const btnRUN = document.getElementById('btnSubModeRUN');
+        const btnSO2R = document.getElementById('btnSubModeSO2R');
         const selectEl = document.getElementById('cacciaQsoSubModeSelect');
+        const singlePanel = document.getElementById('cacciaQsoSinglePanel');
+        const so2rPanel = document.getElementById('cacciaQsoSo2rPanel');
 
         if (selectEl) selectEl.value = newSubMode;
 
-        // Interrompe eventuali trasmissioni in corso al cambio modo
-        window.clearCacciaQsoStationAudio();
+        const resetBtnStyle = (btn) => {
+            if (!btn) return;
+            btn.style.background = 'rgba(255,255,255,0.05)';
+            btn.style.color = '#aaaaaa';
+            btn.style.border = '1px solid rgba(255,255,255,0.2)';
+        };
+        const activateBtnStyle = (btn, color) => {
+            if (!btn) return;
+            btn.style.background = color;
+            btn.style.color = '#ffffff';
+            btn.style.border = `2px solid ${color}`;
+        };
 
-        if (newSubMode === 'run') {
-            // In RUN mode le stazioni di banda S&P non chiamano CQ autonomamente
-            state.stations = [];
-            if (cqBtn) cqBtn.style.display = 'block';
-            if (btnRUN) {
-                btnRUN.style.background = '#9575cd';
-                btnRUN.style.color = '#ffffff';
-                btnRUN.style.border = '2px solid #9575cd';
-            }
-            if (btnSP) {
-                btnSP.style.background = 'rgba(255,255,255,0.05)';
-                btnSP.style.color = '#aaaaaa';
-                btnSP.style.border = '1px solid rgba(255,255,255,0.2)';
-            }
-        } else {
-            // Torna in S&P: rigenera stazioni che chiamano CQ sulla banda
-            window.generateCacciaQsoStations();
+        resetBtnStyle(btnSP);
+        resetBtnStyle(btnRUN);
+        resetBtnStyle(btnSO2R);
+
+        if (newSubMode === 'so2r') {
+            // DOPPIO RICEVITORE STEREO: Sinistra = S&P (-1), Destra = RUN (+1)
+            left.active = true;
+            left.mode = 'search_pounce';
+            left.pan = -1.0;
+
+            right.active = true;
+            right.mode = 'run';
+            right.pan = 1.0;
+            right.stations = [];
+
+            window.generateCacciaQsoStations('left');
+
+            if (singlePanel) singlePanel.style.display = 'none';
+            if (so2rPanel) so2rPanel.style.display = 'grid';
             if (cqBtn) cqBtn.style.display = 'none';
-            if (btnSP) {
-                btnSP.style.background = '#4caf50';
-                btnSP.style.color = '#ffffff';
-                btnSP.style.border = '2px solid #4caf50';
-            }
-            if (btnRUN) {
-                btnRUN.style.background = 'rgba(255,255,255,0.05)';
-                btnRUN.style.color = '#aaaaaa';
-                btnRUN.style.border = '1px solid rgba(255,255,255,0.2)';
-            }
+            activateBtnStyle(btnSO2R, '#ff9800');
+        } else if (newSubMode === 'run') {
+            // SINGOLO RICEVITORE RUN (Centro)
+            left.active = true;
+            left.mode = 'run';
+            left.pan = 0;
+            left.stations = [];
+
+            right.active = false;
+            right.stations = [];
+
+            if (singlePanel) singlePanel.style.display = 'block';
+            if (so2rPanel) so2rPanel.style.display = 'none';
+            if (cqBtn) cqBtn.style.display = 'block';
+            activateBtnStyle(btnRUN, '#9575cd');
+        } else {
+            // SINGOLO RICEVITORE S&P (Centro)
+            left.active = true;
+            left.mode = 'search_pounce';
+            left.pan = 0;
+
+            right.active = false;
+            right.stations = [];
+
+            window.generateCacciaQsoStations('left');
+
+            if (singlePanel) singlePanel.style.display = 'block';
+            if (so2rPanel) so2rPanel.style.display = 'none';
+            if (cqBtn) cqBtn.style.display = 'none';
+            activateBtnStyle(btnSP, '#4caf50');
         }
+
+        // Aggiorna panner audio se già attivi
+        ['left', 'right'].forEach(side => {
+            const r = state.radios[side];
+            if (r.pannerNode && state.audioCtx) {
+                r.pannerNode.pan.setValueAtTime(r.pan, state.audioCtx.currentTime);
+            }
+            if (!r.active && r.noiseGain && state.audioCtx) {
+                r.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+            }
+        });
+
+        window.updateCacciaQsoFreqDisplay('left');
+        if (newSubMode === 'so2r') window.updateCacciaQsoFreqDisplay('right');
     };
 
     /**
-     * TRASMISSIONE CQ DELL'UTENTE IN MODALITÀ RUN MODE
-     * (Simula Pile-Up con 2 - 4 stazioni chiamanti su frequenze attorno al VFO)
+     * TRASMISSIONE CQ DELL'UTENTE IN MODALITÀ RUN (Singolo o lato destro SO2R)
      */
-    window.triggerCacciaQsoRunCq = function() {
+    window.triggerCacciaQsoRunCq = function(side = null) {
         const state = window.cacciaQsoState;
-        if (!state.radioOn || state.isUserTransmitting) return;
+        const targetSide = side || (state.subMode === 'so2r' ? 'right' : 'left');
+        const radio = state.radios[targetSide];
+
+        if (!state.radioOn || !radio.active || radio.mode !== 'run' || state.transmittingRadio !== null) return;
 
         const myCallInput = document.getElementById('cacciaQsoMyCallInput');
         const myCall = (myCallInput && myCallInput.value.trim()) ? myCallInput.value.trim().toUpperCase() : (window.myName || "IU2XYZ");
 
-        // Protocollo Contest Reale: CQ TEST [MY_CALL] [MY_CALL] TEST
         const cqText = `CQ TEST ${myCall} ${myCall} TEST`;
-        state.currentQsoStep = 'IDLE';
-        state.activeStation = null;
+        radio.currentQsoStep = 'IDLE';
+        radio.activeStation = null;
+        radio.stations = radio.stations.filter(st => !st.completed);
 
-        // Pulisce eventuali vecchie stazioni già completate
-        state.stations = state.stations.filter(st => !st.completed);
-
-        window.playCacciaQsoUserSidetone(cqText, () => {
+        window.playCacciaQsoUserSidetone(targetSide, cqText, () => {
             setTimeout(() => {
-                if (!state.radioOn || state.subMode !== 'run') return;
+                if (!state.radioOn || !radio.active || radio.mode !== 'run') return;
 
-                // Se ci sono già chiamanti rimasti dal pile-up precedente, aggiungi al massimo 1 nuovo chiamante
-                const existingCount = state.stations.length;
+                const existingCount = radio.stations.length;
                 const numNewCallers = existingCount > 0
-                    ? Math.floor(Math.random() * 2) // 0 o 1 nuovo chiamante
-                    : Math.floor(2 + Math.random() * 3); // 2, 3 o 4 chiamanti iniziali
+                    ? Math.floor(Math.random() * 2)
+                    : Math.floor(2 + Math.random() * 3);
 
                 const userWpm = window.getCacciaQsoWpm();
                 const rstReports = ['5NN', '5NN', '5NN', '58N', '57N', '5NN'];
@@ -242,19 +325,17 @@
                         ? window.generateRealisticCallsign().split('/')[0]
                         : `IK2${String.fromCharCode(65 + Math.floor(Math.random()*26))}${String.fromCharCode(65 + Math.floor(Math.random()*26))}`;
 
-                    // Evita duplicati nel pile-up attivo
-                    while (state.stations.some(s => s.callsign === callsign)) {
+                    while (radio.stations.some(s => s.callsign === callsign)) {
                         callsign = (typeof window.generateRealisticCallsign === 'function')
                             ? window.generateRealisticCallsign().split('/')[0]
                             : `I4${Math.floor(100 + Math.random()*899)}`;
                     }
 
-                    // Offset realistico rispetto al VFO (-220 Hz .. +220 Hz)
                     const randomOffsetHz = Math.floor(-220 + Math.random() * 440);
-                    const callerSt = {
-                        id: `run_st_${Date.now()}_${k}_${Math.random()}`,
+                    radio.stations.push({
+                        id: `run_${targetSide}_${Date.now()}_${k}_${Math.random()}`,
                         callsign: callsign,
-                        freqHz: state.vfoFreqHz + randomOffsetHz,
+                        freqHz: radio.vfoFreqHz + randomOffsetHz,
                         wpm: userWpm,
                         toneHz: Math.floor(550 + Math.random() * 250),
                         sMeterBase: Math.floor(5 + Math.random() * 5),
@@ -267,18 +348,16 @@
                         retryingTimer: null,
                         playToken: 0,
                         completed: false
-                    };
-                    state.stations.push(callerSt);
+                    });
                 }
 
-                if (state.stations.length > 0) {
-                    state.currentQsoStep = 'LISTENING';
-                    // Tutte le stazioni del pile-up chiamano simultaneamente con un leggero sfasamento naturale (0-250ms)
-                    state.stations.forEach((st, idx) => {
+                if (radio.stations.length > 0) {
+                    radio.currentQsoStep = 'LISTENING';
+                    radio.stations.forEach((st, idx) => {
                         setTimeout(() => {
-                            if (state.radioOn && state.subMode === 'run' && state.currentQsoStep === 'LISTENING' && !st.completed) {
-                                const freqDiff = Math.abs(st.freqHz - state.vfoFreqHz);
-                                window.playCacciaQsoStationMorse(st, freqDiff, 1.0);
+                            if (state.radioOn && radio.active && radio.mode === 'run' && radio.currentQsoStep === 'LISTENING' && !st.completed) {
+                                const freqDiff = Math.abs(st.freqHz - radio.vfoFreqHz);
+                                window.playCacciaQsoStationMorse(targetSide, st, freqDiff, 1.0);
                             }
                         }, idx * 85);
                     });
@@ -288,52 +367,44 @@
     };
 
     /**
-     * GENERATORE PROCEDURALE DI STAZIONI RADIO 40M (7.000 MHz - 7.200 MHz) - USATO IN S&P MODE
+     * GENERATORE PROCEDURALE DI STAZIONI RADIO 40M (7.000 - 7.200 MHz) - S&P
      */
-    window.generateCacciaQsoStations = function() {
-        const count = 22;
-        let newStations = [];
-        const userWpm = window.getCacciaQsoWpm();
-        const isRunMode = window.cacciaQsoState.subMode === 'run';
-
-        if (isRunMode) {
-            window.cacciaQsoState.stations = [];
+    window.generateCacciaQsoStations = function(side = 'left') {
+        const radio = window.cacciaQsoState.radios[side];
+        if (!radio || radio.mode !== 'search_pounce') {
+            if (radio) radio.stations = [];
             return;
         }
+
+        const count = 22;
+        const newStations = [];
+        const userWpm = window.getCacciaQsoWpm();
 
         for (let i = 0; i < count; i++) {
             let callsign = (typeof window.generateRealisticCallsign === 'function')
                 ? window.generateRealisticCallsign()
                 : `IU2XYZ_${i}`;
-
             callsign = callsign.split('/')[0];
 
             let freqHz = Math.floor(7002000 + Math.random() * 196000);
 
-            // SIMULATORE PILE-UP ADIACENTE: Il 30% delle stazioni si genera a 110-290 Hz da un'altra
             if (i > 0 && Math.random() < 0.30) {
                 const partnerFreq = newStations[Math.floor(Math.random() * newStations.length)].freqHz;
                 const offset = (Math.random() < 0.5 ? 1 : -1) * Math.floor(110 + Math.random() * 180);
                 freqHz = partnerFreq + offset;
             }
 
-            const toneHz = Math.floor(550 + Math.random() * 250);
-            const sMeterBase = Math.floor(3 + Math.random() * 7);
-            const qsbSpeedSec = (3 + Math.random() * 5).toFixed(1);
             const rstReports = ['5NN', '58N', '57N', '55N', '5NN', '5NN', '47N'];
-            const rst = rstReports[Math.floor(Math.random() * rstReports.length)];
-            const serialNum = String(Math.floor(1 + Math.random() * 85)).padStart(3, '0');
-
             newStations.push({
-                id: `st_${Date.now()}_${i}`,
+                id: `st_${side}_${Date.now()}_${i}`,
                 callsign: callsign,
                 freqHz: freqHz,
                 wpm: userWpm,
-                toneHz: toneHz,
-                sMeterBase: sMeterBase,
-                qsbSpeedSec: parseFloat(qsbSpeedSec),
-                rst: rst,
-                serialNum: serialNum,
+                toneHz: Math.floor(550 + Math.random() * 250),
+                sMeterBase: Math.floor(3 + Math.random() * 7),
+                qsbSpeedSec: parseFloat((3 + Math.random() * 5).toFixed(1)),
+                rst: rstReports[Math.floor(Math.random() * rstReports.length)],
+                serialNum: String(Math.floor(1 + Math.random() * 85)).padStart(3, '0'),
                 isCallingCq: true,
                 isPlayingMorse: false,
                 isPartialRepeat: false,
@@ -343,8 +414,7 @@
             });
         }
 
-        window.cacciaQsoState.stations = newStations;
-        console.log("Caccia QSO: Generated 40m Band Stations (WPM: " + userWpm + ") ->", newStations);
+        radio.stations = newStations;
     };
 
     /**
@@ -388,7 +458,7 @@
     };
 
     /**
-     * AUDIO ENGINE - RUMORE DI FONDO RADIO (QRN) CONTINUO E INDIPENDENTE
+     * AUDIO ENGINE STEREO - DUE BUS INDIPENDENTI (SINISTRA / DESTRA)
      */
     window.initCacciaQsoAudioEngine = function() {
         const state = window.cacciaQsoState;
@@ -399,61 +469,77 @@
             state.audioCtx.resume();
         }
 
-        if (state.noiseNode) return;
+        ['left', 'right'].forEach(side => {
+            const radio = state.radios[side];
+            if (radio.noiseNode) return;
 
-        try {
-            const bufferSize = state.audioCtx.sampleRate * 2;
-            const noiseBuffer = state.audioCtx.createBuffer(1, bufferSize, state.audioCtx.sampleRate);
-            const output = noiseBuffer.getChannelData(0);
-            for (let i = 0; i < bufferSize; i++) {
-                output[i] = (Math.random() * 2 - 1) * 0.18;
-            }
+            try {
+                // Panner stereo dedicato al canale
+                radio.pannerNode = state.audioCtx.createStereoPanner();
+                radio.pannerNode.pan.value = radio.pan;
+                radio.pannerNode.connect(state.audioCtx.destination);
 
-            state.noiseNode = state.audioCtx.createBufferSource();
-            state.noiseNode.buffer = noiseBuffer;
-            state.noiseNode.loop = true;
+                // Rumore di fondo QRN indipendente
+                const bufferSize = state.audioCtx.sampleRate * 2;
+                const noiseBuffer = state.audioCtx.createBuffer(1, bufferSize, state.audioCtx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = (Math.random() * 2 - 1) * 0.18;
+                }
 
-            state.noiseFilter = state.audioCtx.createBiquadFilter();
-            state.noiseFilter.type = 'bandpass';
-            state.noiseFilter.frequency.value = 600;
-            state.noiseFilter.Q.value = 2.8;
+                radio.noiseNode = state.audioCtx.createBufferSource();
+                radio.noiseNode.buffer = noiseBuffer;
+                radio.noiseNode.loop = true;
 
-            state.noiseGain = state.audioCtx.createGain();
-            state.noiseGain.gain.value = 0.08;
+                radio.noiseFilter = state.audioCtx.createBiquadFilter();
+                radio.noiseFilter.type = 'bandpass';
+                radio.noiseFilter.frequency.value = 600;
+                radio.noiseFilter.Q.value = 2.8;
 
-            state.noiseNode.connect(state.noiseFilter);
-            state.noiseFilter.connect(state.noiseGain);
-            state.noiseGain.connect(state.audioCtx.destination);
+                radio.noiseGain = state.audioCtx.createGain();
+                radio.noiseGain.gain.value = radio.active ? 0.06 : 0;
 
-            state.noiseNode.start();
-        } catch (e) {
-            console.warn("Caccia QSO: Audio Engine Init Error:", e);
-        }
-    };
+                radio.noiseNode.connect(radio.noiseFilter);
+                radio.noiseFilter.connect(radio.noiseGain);
+                radio.noiseGain.connect(radio.pannerNode);
 
-    window.stopCacciaQsoAudioEngine = function() {
-        const state = window.cacciaQsoState;
-        if (state.noiseNode) {
-            try { state.noiseNode.stop(); } catch(e){}
-            state.noiseNode = null;
-        }
-        window.clearCacciaQsoStationAudio();
-    };
-
-    window.clearCacciaQsoStationAudio = function() {
-        const state = window.cacciaQsoState;
-        state.stations.forEach(st => {
-            st.playToken = (st.playToken || 0) + 1;
-            st.isPlayingMorse = false;
-            if (st.retryingTimer) {
-                clearTimeout(st.retryingTimer);
-                st.retryingTimer = null;
+                radio.noiseNode.start();
+            } catch (e) {
+                console.warn(`Caccia QSO (${side}): Audio Engine Init Error:`, e);
             }
         });
     };
 
+    window.stopCacciaQsoAudioEngine = function() {
+        const state = window.cacciaQsoState;
+        ['left', 'right'].forEach(side => {
+            const radio = state.radios[side];
+            if (radio.noiseNode) {
+                try { radio.noiseNode.stop(); } catch(e){}
+                radio.noiseNode = null;
+            }
+            radio.pannerNode = null;
+            radio.noiseGain = null;
+        });
+        window.clearCacciaQsoStationAudio();
+    };
+
+    window.clearCacciaQsoStationAudio = function(targetSide = null) {
+        const sides = targetSide ? [targetSide] : ['left', 'right'];
+        sides.forEach(side => {
+            window.cacciaQsoState.radios[side].stations.forEach(st => {
+                st.playToken = (st.playToken || 0) + 1;
+                st.isPlayingMorse = false;
+                if (st.retryingTimer) {
+                    clearTimeout(st.retryingTimer);
+                    st.retryingTimer = null;
+                }
+            });
+        });
+    };
+
     /**
-     * AUDIO LOOP & MONITOR S-METER REALISTICO
+     * AUDIO LOOP & MONITOR S-METER REALISTICO (PER ENTRAMBI I RICEVITORI)
      */
     window.startCacciaQsoAudioLoop = function() {
         if (window.cacciaQsoAudioInterval) clearInterval(window.cacciaQsoAudioInterval);
@@ -462,102 +548,98 @@
             const state = window.cacciaQsoState;
             if (!state.radioOn || !state.audioCtx) return;
 
-            const vfo = state.vfoFreqHz;
             const timeSec = Date.now() / 1000;
 
-            // SILENZIO TOTALE RICEZIONE DURANTE TRASMISSIONE OPERATORE (QSK / PTT)
-            if (state.isUserTransmitting) {
-                if (state.noiseGain) {
-                    try {
-                        state.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
-                    } catch(e){}
-                }
-                window.updateCacciaQsoSMeter(10);
-                return;
-            }
-
-            // FLUTTUAZIONE RUMORE DI FONDO QRN
-            const qrnFluctuation = 0.05 + 0.06 * Math.sin(timeSec * 0.3) + 0.03 * Math.random();
-            if (state.noiseGain) {
-                try {
-                    state.noiseGain.gain.setValueAtTime(qrnFluctuation, state.audioCtx.currentTime);
-                } catch(e){}
-            }
-
-            let qrnSValue = Math.round(1 + (qrnFluctuation * 12));
-            let totalSignalVal = qrnSValue;
-            let currentSintonizedStation = null;
-
-            const isQsoActive = (state.activeStation && (state.currentQsoStep === 'CALL_MATCHED' || state.currentQsoStep === 'COMPLETED'));
-
-            state.stations.forEach(st => {
-                if (st.completed) return;
-                if (isQsoActive && st !== state.activeStation) return;
-
-                const freqDiffHz = Math.abs(st.freqHz - vfo);
-
-                // SELETTIVITÀ FILTRO CW RICEVITORE
-                let proximityFactor = 0;
-                if (freqDiffHz <= 100) {
-                    proximityFactor = 1.0;
-                } else if (freqDiffHz <= 320) {
-                    const normOff = (freqDiffHz - 100) / 220;
-                    proximityFactor = Math.max(0, 1 - (normOff * normOff));
+            ['left', 'right'].forEach(side => {
+                const radio = state.radios[side];
+                if (!radio.active) {
+                    if (radio.noiseGain) {
+                        try { radio.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime); } catch(e){}
+                    }
+                    return;
                 }
 
-                if (proximityFactor > 0) {
-                    const qsbPhase = timeSec * (2 * Math.PI / st.qsbSpeedSec);
-                    const qsbFactor = 0.15 + 0.85 * Math.abs(Math.sin(qsbPhase));
+                // Muta SOLO il ricevitore che sta trasmettendo (in SO2R l'altro orecchio continua a ricevere!)
+                if (state.transmittingRadio === side) {
+                    if (radio.noiseGain) {
+                        try { radio.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime); } catch(e){}
+                    }
+                    window.updateCacciaQsoSMeter(10, side);
+                    return;
+                }
 
-                    const effectiveS = Math.round(st.sMeterBase * proximityFactor * qsbFactor);
-                    totalSignalVal = Math.max(totalSignalVal, effectiveS);
+                const phaseOffset = side === 'left' ? 0 : 1.7;
+                const qrnFluctuation = 0.045 + 0.05 * Math.sin(timeSec * 0.3 + phaseOffset) + 0.025 * Math.random();
+                if (radio.noiseGain) {
+                    try { radio.noiseGain.gain.setValueAtTime(qrnFluctuation, state.audioCtx.currentTime); } catch(e){}
+                }
 
-                    if (freqDiffHz <= 160) {
-                        currentSintonizedStation = st;
+                const qrnSValue = Math.round(1 + (qrnFluctuation * 12));
+                let totalSignalVal = qrnSValue;
+                let currentSintonizedStation = null;
+
+                const isQsoActive = (radio.activeStation && (radio.currentQsoStep === 'CALL_MATCHED' || radio.currentQsoStep === 'COMPLETED'));
+
+                radio.stations.forEach(st => {
+                    if (st.completed) return;
+                    if (isQsoActive && st !== radio.activeStation) return;
+
+                    const freqDiffHz = Math.abs(st.freqHz - radio.vfoFreqHz);
+
+                    let proximityFactor = 0;
+                    if (freqDiffHz <= 100) {
+                        proximityFactor = 1.0;
+                    } else if (freqDiffHz <= 320) {
+                        const normOff = (freqDiffHz - 100) / 220;
+                        proximityFactor = Math.max(0, 1 - (normOff * normOff));
                     }
 
-                    // In S&P Mode le stazioni chiamano CQ in loop finché non vengono agganciate
-                    if (state.subMode === 'search_pounce' && st.isCallingCq && proximityFactor > 0.05 && !st.isPlayingMorse) {
-                        window.playCacciaQsoStationMorse(st, freqDiffHz, proximityFactor * qsbFactor);
-                    }
-                    // In RUN Mode le stazioni del pile-up continuano a richiamare finché non rispondi
-                    else if (state.subMode === 'run' && state.currentQsoStep === 'LISTENING' && !st.isPlayingMorse) {
-                        // Se avevi già agganciato una stazione con un parziale ("XYZ ?"), lascia chiamare solo lei
-                        if (state.activeStation && st !== state.activeStation) return;
+                    if (proximityFactor > 0) {
+                        const qsbPhase = timeSec * (2 * Math.PI / st.qsbSpeedSec);
+                        const qsbFactor = 0.15 + 0.85 * Math.abs(Math.sin(qsbPhase));
 
-                        if (!st.retryingTimer) {
-                            st.retryingTimer = setTimeout(() => {
-                                st.retryingTimer = null;
-                                if (state.radioOn && state.subMode === 'run' && state.currentQsoStep === 'LISTENING' && !st.completed && !state.isUserTransmitting) {
-                                    const currentDiff = Math.abs(st.freqHz - state.vfoFreqHz);
-                                    window.playCacciaQsoStationMorse(st, currentDiff, proximityFactor * qsbFactor);
-                                }
-                            }, 150 + Math.random() * 500);
+                        const effectiveS = Math.round(st.sMeterBase * proximityFactor * qsbFactor);
+                        totalSignalVal = Math.max(totalSignalVal, effectiveS);
+
+                        if (freqDiffHz <= 160) {
+                            currentSintonizedStation = st;
+                        }
+
+                        if (radio.mode === 'search_pounce' && st.isCallingCq && proximityFactor > 0.05 && !st.isPlayingMorse) {
+                            window.playCacciaQsoStationMorse(side, st, freqDiffHz, proximityFactor * qsbFactor);
+                        } else if (radio.mode === 'run' && radio.currentQsoStep === 'LISTENING' && !st.isPlayingMorse) {
+                            if (radio.activeStation && st !== radio.activeStation) return;
+
+                            if (!st.retryingTimer) {
+                                st.retryingTimer = setTimeout(() => {
+                                    st.retryingTimer = null;
+                                    if (state.radioOn && radio.active && radio.mode === 'run' && radio.currentQsoStep === 'LISTENING' && !st.completed && state.transmittingRadio !== side) {
+                                        const currentDiff = Math.abs(st.freqHz - radio.vfoFreqHz);
+                                        window.playCacciaQsoStationMorse(side, st, currentDiff, proximityFactor * qsbFactor);
+                                    }
+                                }, 150 + Math.random() * 500);
+                            }
                         }
                     }
+                });
+
+                window.updateCacciaQsoSMeter(totalSignalVal, side);
+
+                if (radio.mode === 'search_pounce' && !isQsoActive && currentSintonizedStation !== radio.activeStation) {
+                    radio.activeStation = currentSintonizedStation;
+                    radio.currentQsoStep = currentSintonizedStation ? 'LISTENING' : 'IDLE';
                 }
             });
-
-            window.updateCacciaQsoSMeter(totalSignalVal);
-
-            // Aggiorna la stazione sintonizzata in S&P mode solo se non siamo già nel mezzo di un QSO
-            if (state.subMode === 'search_pounce' && !isQsoActive && currentSintonizedStation !== state.activeStation) {
-                state.activeStation = currentSintonizedStation;
-                if (currentSintonizedStation) {
-                    state.currentQsoStep = 'LISTENING';
-                } else {
-                    state.currentQsoStep = 'IDLE';
-                }
-            }
         }, 120);
     };
 
     /**
-     * SINTESI SUONO MORSE STAZIONE (CONFORMITÀ PROTOCOLLO CONTEST CW)
+     * SINTESI SUONO MORSE STAZIONE (ROUTED SUL PANNER DEL LATO SPECIFICO)
      */
-    window.playCacciaQsoStationMorse = function(station, initialFreqDiffHz, initialVolume) {
+    window.playCacciaQsoStationMorse = function(side, station, initialFreqDiffHz, initialVolume) {
         const state = window.cacciaQsoState;
-        if (!state.radioOn || !state.audioCtx || station.isPlayingMorse || state.isUserTransmitting) return;
+        const radio = state.radios[side];
+        if (!state.radioOn || !state.audioCtx || !radio.active || !radio.pannerNode || station.isPlayingMorse || state.transmittingRadio === side) return;
 
         station.isPlayingMorse = true;
         station.playToken = (station.playToken || 0) + 1;
@@ -568,31 +650,18 @@
 
         let textToPlay = "";
 
-        if (state.currentQsoStep === 'CALL_MATCHED' && state.activeStation === station) {
-            if (state.subMode === 'run') {
-                // RUN MODE: La stazione chiamata conferma e manda il suo exchange -> R [RST] [SERIAL]
-                textToPlay = `R ${station.rst} ${station.serialNum}`;
-            } else {
-                // S&P MODE: La stazione CQer risponde al tuo nominativo -> [MY_CALL] [RST] [SERIAL]
-                textToPlay = `${myCall} ${station.rst} ${station.serialNum}`;
-            }
-        } else if (state.currentQsoStep === 'COMPLETED' && state.activeStation === station) {
-            if (state.subMode === 'run') {
-                // RUN MODE: La stazione chiamata ha finito, non trasmette più nulla
-                textToPlay = "";
-            } else {
-                // S&P MODE: La stazione CQer ringrazia e si rimette in ascolto -> TU [STATION_CALL] TEST
-                textToPlay = `TU ${station.callsign} TEST`;
-            }
+        if (radio.currentQsoStep === 'CALL_MATCHED' && radio.activeStation === station) {
+            textToPlay = (radio.mode === 'run')
+                ? `R ${station.rst} ${station.serialNum}`
+                : `${myCall} ${station.rst} ${station.serialNum}`;
+        } else if (radio.currentQsoStep === 'COMPLETED' && radio.activeStation === station) {
+            textToPlay = (radio.mode === 'run') ? "" : `TU ${station.callsign} TEST`;
         } else if (station.isPartialRepeat) {
-            // RISPOSTA A CHIAMATA PARZIALE ("XYZ ?"): La stazione ripete due volte il suo nominativo completo
             textToPlay = `${station.callsign} ${station.callsign}`;
             station.isPartialRepeat = false;
-        } else if (state.subMode === 'run') {
-            // RUN MODE: Risposta al CQ dell'utente -> invia solo il proprio nominativo
+        } else if (radio.mode === 'run') {
             textToPlay = `${station.callsign}`;
         } else {
-            // S&P MODE: Chiamata CQ Contest standard -> CQ CQ TEST [STATION_CALL] [STATION_CALL] TEST
             textToPlay = `CQ CQ TEST ${station.callsign} ${station.callsign} TEST`;
         }
 
@@ -623,9 +692,9 @@
                 const durMs = (symbol === '-') ? (unitSec * 3 * 1000) : (unitSec * 1000);
 
                 setTimeout(() => {
-                    if (currentToken !== station.playToken || !state.radioOn || !state.audioCtx || state.isUserTransmitting) return;
+                    if (currentToken !== station.playToken || !state.radioOn || !state.audioCtx || !radio.active || !radio.pannerNode || state.transmittingRadio === side) return;
 
-                    const realTimeFreqDiff = Math.abs(station.freqHz - state.vfoFreqHz);
+                    const realTimeFreqDiff = Math.abs(station.freqHz - radio.vfoFreqHz);
                     let realTimeProximity = 0;
 
                     if (realTimeFreqDiff <= 100) {
@@ -642,7 +711,7 @@
                         const qsbPhase = timeSec * (2 * Math.PI / station.qsbSpeedSec);
                         const qsbFactor = 0.15 + 0.85 * Math.abs(Math.sin(qsbPhase));
 
-                        const beatTone = Math.max(300, Math.min(1200, 600 + (station.freqHz - state.vfoFreqHz)));
+                        const beatTone = Math.max(300, Math.min(1200, 600 + (station.freqHz - radio.vfoFreqHz)));
                         const osc = state.audioCtx.createOscillator();
                         const gain = state.audioCtx.createGain();
                         osc.type = 'sine';
@@ -660,7 +729,7 @@
                         gain.gain.linearRampToValueAtTime(0.001, end);
 
                         osc.connect(gain);
-                        gain.connect(state.audioCtx.destination);
+                        gain.connect(radio.pannerNode);
 
                         osc.start(start);
                         osc.stop(end);
@@ -672,43 +741,43 @@
             delayMs += unitSec * 2 * 1000;
         }
 
-        // Pausa tra una ripetizione e l'altra (più breve in RUN mode, standard in S&P CQ)
-        const pauseAfterMsgMs = (state.subMode === 'search_pounce' && state.currentQsoStep !== 'CALL_MATCHED' && state.currentQsoStep !== 'COMPLETED') ? 1600 : 700;
+        const pauseAfterMsgMs = (radio.mode === 'search_pounce' && radio.currentQsoStep !== 'CALL_MATCHED' && radio.currentQsoStep !== 'COMPLETED') ? 1600 : 700;
 
         setTimeout(() => {
             if (currentToken === station.playToken) {
                 station.isPlayingMorse = false;
-                if (state.currentQsoStep === 'COMPLETED' && state.activeStation === station) {
+                if (radio.currentQsoStep === 'COMPLETED' && radio.activeStation === station) {
                     station.completed = true;
-                    state.currentQsoStep = 'IDLE';
-                    state.activeStation = null;
+                    radio.currentQsoStep = 'IDLE';
+                    radio.activeStation = null;
                 }
             }
         }, delayMs + pauseAfterMsgMs);
     };
 
     /**
-     * SINTESI MORSE TRASMISSIONE LOCALE OPERATORE (SIDETONE TASTO UTENTE)
+     * SINTESI MORSE TRASMISSIONE LOCALE OPERATORE (SIDETONE SUL LATO SPECIFICO)
      */
-    window.playCacciaQsoUserSidetone = function(text, onCompleteCallback) {
+    window.playCacciaQsoUserSidetone = function(side, text, onCompleteCallback) {
         const state = window.cacciaQsoState;
-        const inputEl = document.getElementById('cacciaQsoCallInput');
+        const radio = state.radios[side];
+        const { callInput } = getRadioElements(side);
 
-        state.isUserTransmitting = true;
+        state.transmittingRadio = side;
 
-        if (!state.radioOn || !state.audioCtx) {
-            state.isUserTransmitting = false;
+        if (!state.radioOn || !state.audioCtx || !radio.pannerNode) {
+            state.transmittingRadio = null;
             if (onCompleteCallback) onCompleteCallback();
             return;
         }
 
-        if (inputEl) inputEl.disabled = true;
+        if (callInput) callInput.disabled = true;
 
         const cleanText = String(text || "").toUpperCase();
         const morseDict = window.morseDict || {};
         const wpm = window.getCacciaQsoWpm();
         const unitSec = 1.2 / wpm;
-        const sidetoneFreq = 650;
+        const sidetoneFreq = (side === 'right' && state.subMode === 'so2r') ? 700 : 650;
         let delayMs = 0;
 
         for (let i = 0; i < cleanText.length; i++) {
@@ -726,7 +795,7 @@
                 const durMs = (symbol === '-') ? (unitSec * 3 * 1000) : (unitSec * 1000);
 
                 setTimeout(() => {
-                    if (state.radioOn && state.audioCtx) {
+                    if (state.radioOn && state.audioCtx && radio.pannerNode) {
                         try {
                             const osc = state.audioCtx.createOscillator();
                             const gain = state.audioCtx.createGain();
@@ -745,12 +814,12 @@
                             gain.gain.linearRampToValueAtTime(0.001, end);
 
                             osc.connect(gain);
-                            gain.connect(state.audioCtx.destination);
+                            gain.connect(radio.pannerNode);
 
                             osc.start(start);
                             osc.stop(end);
 
-                            window.updateCacciaQsoSMeter(10);
+                            window.updateCacciaQsoSMeter(10, side);
                         } catch(e){}
                     }
                 }, delayMs);
@@ -761,11 +830,11 @@
         }
 
         setTimeout(() => {
-            state.isUserTransmitting = false;
-            if (inputEl) {
-                inputEl.disabled = false;
-                if (state.currentQsoStep !== 'CALL_MATCHED') {
-                    inputEl.focus();
+            state.transmittingRadio = null;
+            if (callInput) {
+                callInput.disabled = false;
+                if (radio.currentQsoStep !== 'CALL_MATCHED') {
+                    callInput.focus();
                 }
             }
             if (onCompleteCallback) onCompleteCallback();
@@ -773,27 +842,24 @@
     };
 
     /**
-     * MORSE RUNNER STILE: GESTIONE INVIO NOMINATIVO (EXACT, PARTIAL CON "?", MISS)
+     * GESTIONE INVIO NOMINATIVO (EXACT, PARTIAL CON "?", MISS)
      */
-    window.handleCacciaQsoCallEnter = function(e) {
+    window.handleCacciaQsoCallEnter = function(e, side = 'left') {
         if (e && (e.key === 'Enter' || e.key === 'Tab')) {
             if (e.preventDefault) e.preventDefault();
         }
 
         const state = window.cacciaQsoState;
-        if (!state.radioOn || state.isUserTransmitting) return;
+        const radio = state.radios[side];
+        if (!state.radioOn || !radio.active || state.transmittingRadio !== null) return;
 
-        // Se siamo già in CALL_MATCHED, Invio/Tab completa il QSO
-        if (state.currentQsoStep === 'CALL_MATCHED') {
-            window.handleCacciaQsoSubmit();
+        if (radio.currentQsoStep === 'CALL_MATCHED') {
+            window.handleCacciaQsoSubmit(side);
             return;
         }
 
-        const callInput = document.getElementById('cacciaQsoCallInput');
-        const rstInput = document.getElementById('cacciaQsoRstInput');
-        const nrInput = document.getElementById('cacciaQsoNrInput');
+        const { callInput, rstInput, nrInput } = getRadioElements(side);
         const myCallInput = document.getElementById('cacciaQsoMyCallInput');
-
         if (!callInput) return;
 
         const val = callInput.value.trim().toUpperCase();
@@ -802,8 +868,7 @@
         const myCall = (myCallInput && myCallInput.value.trim()) ? myCallInput.value.trim().toUpperCase() : (window.myName || "IU2XYZ");
         const mySerialFormatted = String(state.mySerialNum).padStart(3, '0');
 
-        // Cerca la stazione con il miglior punteggio di corrispondenza in banda passante (<= 350 Hz)
-        const candidateStations = state.stations.filter(st => !st.completed && Math.abs(st.freqHz - state.vfoFreqHz) <= 350);
+        const candidateStations = radio.stations.filter(st => !st.completed && Math.abs(st.freqHz - radio.vfoFreqHz) <= 350);
         let bestSt = null;
         let bestMatch = { exact: false, partial: false, score: 0 };
 
@@ -815,24 +880,21 @@
             }
         });
 
-        // Determina cosa trasmette l'operatore in base al modo e al tipo di match
         let txMessage = "";
         if (bestSt && bestMatch.exact) {
-            txMessage = (state.subMode === 'run') ? `${val} 5NN ${mySerialFormatted}` : `${myCall}`;
+            txMessage = (radio.mode === 'run') ? `${val} 5NN ${mySerialFormatted}` : `${myCall}`;
         } else if (bestSt && bestMatch.partial) {
             txMessage = `${val} ?`;
         } else {
-            txMessage = (state.subMode === 'run') ? `${val} ?` : `${myCall}`;
+            txMessage = (radio.mode === 'run') ? `${val} ?` : `${myCall}`;
         }
 
-        // Silenzia immediatamente le stazioni in ricezione mentre trasmetto
-        window.clearCacciaQsoStationAudio();
+        window.clearCacciaQsoStationAudio(side);
 
-        window.playCacciaQsoUserSidetone(txMessage, () => {
-            // CASO A: NOMINATIVO ESATTO (100% MATCH)
+        window.playCacciaQsoUserSidetone(side, txMessage, () => {
             if (bestSt && bestMatch.exact) {
-                state.activeStation = bestSt;
-                state.currentQsoStep = 'CALL_MATCHED';
+                radio.activeStation = bestSt;
+                radio.currentQsoStep = 'CALL_MATCHED';
                 bestSt.isPlayingMorse = false;
                 bestSt.isPartialRepeat = false;
 
@@ -842,70 +904,59 @@
                     nrInput.focus();
                 }
 
-                // La stazione risponde con il suo exchange
                 setTimeout(() => {
-                    if (state.radioOn && state.activeStation === bestSt) {
-                        window.playCacciaQsoStationMorse(bestSt, 0, 1.0);
+                    if (state.radioOn && radio.activeStation === bestSt) {
+                        window.playCacciaQsoStationMorse(side, bestSt, 0, 1.0);
                     }
                 }, 350);
-            }
-            // CASO B: NOMINATIVO PARZIALE (es. suffisso o prefisso copiato nel pile-up)
-            else if (bestSt && bestMatch.partial) {
-                state.activeStation = bestSt;
-                state.currentQsoStep = 'LISTENING';
+            } else if (bestSt && bestMatch.partial) {
+                radio.activeStation = bestSt;
+                radio.currentQsoStep = 'LISTENING';
                 bestSt.isPlayingMorse = false;
-                bestSt.isPartialRepeat = true; // Ripeterà "[FULL_CALL] [FULL_CALL]"
+                bestSt.isPartialRepeat = true;
 
                 if (callInput) callInput.focus();
 
                 setTimeout(() => {
                     if (state.radioOn) {
-                        window.playCacciaQsoStationMorse(bestSt, 0, 1.0);
+                        window.playCacciaQsoStationMorse(side, bestSt, 0, 1.0);
                     }
                 }, 350);
-            }
-            // CASO C: NESSUNA CORRISPONDENZA VALIDA
-            else {
-                state.activeStation = null;
-                if (state.subMode === 'search_pounce') {
-                    state.currentQsoStep = 'IDLE';
-                } else {
-                    state.currentQsoStep = 'LISTENING';
-                }
+            } else {
+                radio.activeStation = null;
+                radio.currentQsoStep = (radio.mode === 'search_pounce') ? 'IDLE' : 'LISTENING';
                 if (callInput) callInput.focus();
             }
         });
     };
 
-    window.handleCacciaQsoRstEnter = function(e) {
+    window.handleCacciaQsoRstEnter = function(e, side = 'left') {
         if (e && (e.key === 'Enter' || e.key === 'Tab')) {
             if (e.preventDefault) e.preventDefault();
         }
-        const nrInput = document.getElementById('cacciaQsoNrInput');
+        const { nrInput } = getRadioElements(side);
         if (nrInput && document.activeElement !== nrInput) {
             nrInput.focus();
         } else {
-            window.handleCacciaQsoSubmit();
+            window.handleCacciaQsoSubmit(side);
         }
     };
 
-    window.handleCacciaQsoNrEnter = function(e) {
+    window.handleCacciaQsoNrEnter = function(e, side = 'left') {
         if (e && (e.key === 'Enter' || e.key === 'Tab')) {
             if (e.preventDefault) e.preventDefault();
         }
-        window.handleCacciaQsoSubmit();
+        window.handleCacciaQsoSubmit(side);
     };
 
-    window.handleCacciaQsoSubmit = function() {
+    window.handleCacciaQsoSubmit = function(side = 'left') {
         const state = window.cacciaQsoState;
-        if (!state.radioOn || state.isUserTransmitting) return;
+        const radio = state.radios[side];
+        if (!state.radioOn || !radio.active || state.transmittingRadio !== null) return;
 
-        const callInput = document.getElementById('cacciaQsoCallInput');
-        const rstInput = document.getElementById('cacciaQsoRstInput');
-        const nrInput = document.getElementById('cacciaQsoNrInput');
+        const { callInput, rstInput, nrInput } = getRadioElements(side);
         const badgeEl = document.getElementById('cacciaQsoMySerialBadge');
         const myCallInput = document.getElementById('cacciaQsoMyCallInput');
-
         if (!callInput) return;
 
         const callVal = callInput.value.trim().toUpperCase();
@@ -917,33 +968,26 @@
             return;
         }
 
-        // Se non abbiamo ancora ricevuto l'exchange dalla stazione, esegui prima la chiamata
-        if (state.currentQsoStep !== 'CALL_MATCHED' || !state.activeStation) {
-            window.handleCacciaQsoCallEnter(null);
+        if (radio.currentQsoStep !== 'CALL_MATCHED' || !radio.activeStation) {
+            window.handleCacciaQsoCallEnter(null, side);
             return;
         }
 
-        const st = state.activeStation;
-
-        // STEP FINALE:
-        // - In RUN mode: l'utente ha già inviato "5NN [SERIAL]", ora chiude con "TU [MY_CALL]"
-        // - In S&P mode: l'utente invia il proprio exchange "5NN [MY_SERIAL]"
+        const st = radio.activeStation;
         const mySerialFormatted = String(state.mySerialNum).padStart(3, '0');
         const myCall = (myCallInput && myCallInput.value.trim()) ? myCallInput.value.trim().toUpperCase() : (window.myName || "IU2XYZ");
 
-        const exchangeText = (state.subMode === 'run') ? `TU ${myCall}` : `5NN ${mySerialFormatted}`;
+        const exchangeText = (radio.mode === 'run') ? `TU ${myCall}` : `5NN ${mySerialFormatted}`;
         st.playToken = (st.playToken || 0) + 1;
         st.isPlayingMorse = false;
 
-        window.playCacciaQsoUserSidetone(exchangeText, () => {
-            state.currentQsoStep = 'COMPLETED';
+        window.playCacciaQsoUserSidetone(side, exchangeText, () => {
+            radio.currentQsoStep = 'COMPLETED';
             st.completed = true;
             st.isPlayingMorse = false;
 
-            // VERIFICA CORRISPONDENZA EXCHANGE INSERITO DALL'UTENTE
             const normRstUser = rstRcvdVal.replace(/599/g, "5NN");
             const normRstStation = String(st.rst).toUpperCase().replace(/599/g, "5NN");
-
             const normNrUser = parseInt(nrRcvdVal, 10) || 0;
             const normNrStation = parseInt(st.serialNum, 10) || 0;
 
@@ -988,48 +1032,43 @@
             window.renderCacciaQsoLogbook();
             window.updateCacciaQsoScoreUI();
 
-            if (state.subMode !== 'run') {
-                // S&P: la stazione chiude con "TU [CALL] TEST"
+            if (radio.mode !== 'run') {
                 setTimeout(() => {
-                    if (state.radioOn) {
-                        window.playCacciaQsoStationMorse(st, 0, 1.0);
+                    if (state.radioOn && radio.active) {
+                        window.playCacciaQsoStationMorse(side, st, 0, 1.0);
                     }
                 }, 300);
 
-                // Rigenera nuove stazioni ogni 4 QSO in S&P
                 if (state.qsoCompletedCount % 4 === 0) {
                     setTimeout(() => {
-                        if (state.radioOn && state.subMode !== 'run') {
-                            window.generateCacciaQsoStations();
+                        if (state.radioOn && radio.active && radio.mode === 'search_pounce') {
+                            window.generateCacciaQsoStations(side);
                         }
                     }, 2500);
                 }
             } else {
-                // RUN MODE: Controlla se ci sono altre stazioni rimaste nel pile-up attivo
-                state.currentQsoStep = 'IDLE';
-                state.activeStation = null;
-                const remainingCallers = state.stations.filter(s => !s.completed);
+                radio.currentQsoStep = 'IDLE';
+                radio.activeStation = null;
+                const remainingCallers = radio.stations.filter(s => !s.completed);
 
                 if (remainingCallers.length > 0) {
-                    // Altre stazioni del pile-up richiamano subito dopo il tuo "TU [MY_CALL]"
                     setTimeout(() => {
-                        if (state.radioOn && state.subMode === 'run' && state.currentQsoStep === 'IDLE') {
-                            state.currentQsoStep = 'LISTENING';
+                        if (state.radioOn && radio.active && radio.mode === 'run' && radio.currentQsoStep === 'IDLE') {
+                            radio.currentQsoStep = 'LISTENING';
                             remainingCallers.forEach((remSt, idx) => {
                                 setTimeout(() => {
-                                    if (state.radioOn && state.subMode === 'run' && state.currentQsoStep === 'LISTENING' && !remSt.completed) {
-                                        const freqDiff = Math.abs(remSt.freqHz - state.vfoFreqHz);
-                                        window.playCacciaQsoStationMorse(remSt, freqDiff, 1.0);
+                                    if (state.radioOn && radio.active && radio.mode === 'run' && radio.currentQsoStep === 'LISTENING' && !remSt.completed) {
+                                        const freqDiff = Math.abs(remSt.freqHz - radio.vfoFreqHz);
+                                        window.playCacciaQsoStationMorse(side, remSt, freqDiff, 1.0);
                                     }
                                 }, idx * 90);
                             });
                         }
                     }, 500);
                 } else {
-                    // Pile-up esaurito: l'operatore rilancia automaticamente CQ TEST
                     setTimeout(() => {
-                        if (state.radioOn && state.subMode === 'run' && state.currentQsoStep === 'IDLE') {
-                            window.triggerCacciaQsoRunCq();
+                        if (state.radioOn && radio.active && radio.mode === 'run' && radio.currentQsoStep === 'IDLE') {
+                            window.triggerCacciaQsoRunCq(side);
                         }
                     }, 900);
                 }
@@ -1038,14 +1077,14 @@
     };
 
     /**
-     * SINTONIA VFO & GESTIONE DIAL FLUIDA (TOUCH / MOUSE / WHEEL)
+     * SINTONIA VFO & GESTIONE DIAL FLUIDA (Collegata a radios.left)
      */
     window.initCacciaQsoUI = function() {
         const dialCanvas = document.getElementById('cacciaQsoVfoCanvas');
         if (!dialCanvas) return;
 
         const ctx = dialCanvas.getContext('2d');
-        window.drawCacciaQsoDial(ctx, window.cacciaQsoState.vfoKnobAngle);
+        window.drawCacciaQsoDial(ctx, window.cacciaQsoState.radios.left.vfoKnobAngle);
 
         const handleStart = (e) => {
             window.cacciaQsoState.isVfoDragging = true;
@@ -1073,12 +1112,12 @@
             if (angleDelta < -Math.PI) angleDelta += 2 * Math.PI;
 
             window.cacciaQsoState.vfoLastTouchAngle = currentTouchAngle;
-            window.cacciaQsoState.vfoKnobAngle += angleDelta;
+            window.cacciaQsoState.radios.left.vfoKnobAngle += angleDelta;
 
             const freqStep = Math.round((angleDelta / (2 * Math.PI)) * 10000);
-            window.tuneCacciaQsoVfoBy(freqStep);
+            window.tuneCacciaQsoVfoBy(freqStep, 'left');
 
-            window.drawCacciaQsoDial(ctx, window.cacciaQsoState.vfoKnobAngle);
+            window.drawCacciaQsoDial(ctx, window.cacciaQsoState.radios.left.vfoKnobAngle);
         };
 
         const handleEnd = () => {
@@ -1092,18 +1131,34 @@
             window.addEventListener('touchmove', handleMove, { passive: true });
             window.addEventListener('mouseup', handleEnd);
             window.addEventListener('touchend', handleEnd);
+
+            // Scorciatoia SO2R: Alt + Freccia Sinistra / Destra per saltare tra i due campi nominativo
+            window.addEventListener('keydown', (e) => {
+                if (window.cacciaQsoState.subMode !== 'so2r' || !e.altKey) return;
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const el = document.getElementById('cacciaQsoCallInput_left');
+                    if (el) el.focus();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const el = document.getElementById('cacciaQsoCallInput_right');
+                    if (el) el.focus();
+                }
+            });
+
             window._cacciaQsoListenersBound = true;
         }
 
         dialCanvas.onwheel = (e) => {
             e.preventDefault();
             const step = e.deltaY < 0 ? 50 : -50;
-            window.tuneCacciaQsoVfoBy(step);
-            window.cacciaQsoState.vfoKnobAngle += (step > 0 ? 0.1 : -0.1);
-            window.drawCacciaQsoDial(ctx, window.cacciaQsoState.vfoKnobAngle);
+            window.tuneCacciaQsoVfoBy(step, 'left');
+            window.cacciaQsoState.radios.left.vfoKnobAngle += (step > 0 ? 0.1 : -0.1);
+            window.drawCacciaQsoDial(ctx, window.cacciaQsoState.radios.left.vfoKnobAngle);
         };
 
-        window.updateCacciaQsoFreqDisplay();
+        window.updateCacciaQsoFreqDisplay('left');
+        window.updateCacciaQsoFreqDisplay('right');
     };
 
     window.drawCacciaQsoDial = function(ctx, angle) {
@@ -1144,41 +1199,44 @@
         ctx.restore();
     };
 
-    window.tuneCacciaQsoVfoBy = function(stepHz) {
-        window.tuneCacciaQsoVfoTo(window.cacciaQsoState.vfoFreqHz + stepHz);
+    window.tuneCacciaQsoVfoBy = function(stepHz, side = 'left') {
+        const radio = window.cacciaQsoState.radios[side];
+        if (!radio) return;
+        window.tuneCacciaQsoVfoTo(radio.vfoFreqHz + stepHz, side);
     };
 
-    window.tuneCacciaQsoVfoTo = function(targetFreqHz) {
-        const clamped = Math.max(7000000, Math.min(7200000, targetFreqHz));
-        window.cacciaQsoState.vfoFreqHz = clamped;
-        window.updateCacciaQsoFreqDisplay();
+    window.tuneCacciaQsoVfoTo = function(targetFreqHz, side = 'left') {
+        const radio = window.cacciaQsoState.radios[side];
+        if (!radio) return;
+        radio.vfoFreqHz = Math.max(7000000, Math.min(7200000, targetFreqHz));
+        window.updateCacciaQsoFreqDisplay(side);
     };
 
-    window.updateCacciaQsoFreqDisplay = function() {
-        const freqEl = document.getElementById('cacciaQsoFreqDisplay');
-        if (!freqEl) return;
+    window.updateCacciaQsoFreqDisplay = function(side = 'left') {
+        const radio = window.cacciaQsoState.radios[side];
+        if (!radio) return;
+        const { freqDisplay } = getRadioElements(side);
+        if (!freqDisplay) return;
 
-        const hz = window.cacciaQsoState.vfoFreqHz;
+        const hz = radio.vfoFreqHz;
         const mhz = (hz / 1000000).toFixed(5);
         const parts = mhz.split('.');
-        const formatted = `0${parts[0]}.${parts[1].substring(0,3)}.${parts[1].substring(3,5)} MHz`;
-        freqEl.textContent = formatted;
+        freqDisplay.textContent = `0${parts[0]}.${parts[1].substring(0,3)}.${parts[1].substring(3,5)} MHz`;
     };
 
     /**
      * UPDATE LANCETTA S-METER
      */
-    window.updateCacciaQsoSMeter = function(sVal) {
-        const needle = document.getElementById('cacciaQsoSMeterNeedle');
-        const valText = document.getElementById('cacciaQsoSMeterText');
-        if (!needle) return;
+    window.updateCacciaQsoSMeter = function(sVal, side = 'left') {
+        const { sMeterNeedle, sMeterText } = getRadioElements(side);
+        if (!sMeterNeedle) return;
 
         const clampedS = Math.max(0, Math.min(10, sVal));
         const angle = -45 + (clampedS * 9);
-        needle.style.transform = `rotate(${angle}deg)`;
+        sMeterNeedle.style.transform = `rotate(${angle}deg)`;
 
-        if (valText) {
-            valText.textContent = clampedS >= 9 ? "S9+" : `S${clampedS}`;
+        if (sMeterText) {
+            sMeterText.textContent = clampedS >= 9 ? "S9+" : `S${clampedS}`;
         }
     };
 
@@ -1228,12 +1286,7 @@
                 const mins = Math.floor(state.timeRemainingSec / 60);
                 const secs = state.timeRemainingSec % 60;
                 timerEl.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-
-                if (state.timeRemainingSec <= 60) {
-                    timerEl.style.color = '#f44336';
-                } else {
-                    timerEl.style.color = 'var(--champ-color)';
-                }
+                timerEl.style.color = (state.timeRemainingSec <= 60) ? '#f44336' : 'var(--champ-color)';
             }
 
             if (state.timeRemainingSec <= 0) {
@@ -1252,7 +1305,6 @@
         const msg = `🏁 CONTEST CONCLUSO!\n\nQSO Completati: ${state.qsoCompletedCount}\nPunti Totali: ${state.totalPoints} pt`;
         if (window.tg && window.tg.showAlert) window.tg.showAlert(msg); else alert(msg);
 
-        // Salvataggio Unico Finale su Firebase
         if (state.totalPoints > 0 && window.myId && window.db) {
             const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
             window.db.ref(`leaderboard/caccia_qso/${todayStr}/${window.myId}`).set({
