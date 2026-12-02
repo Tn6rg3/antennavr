@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SO2R CW Contest Simulator — Dual RX + DX Cluster</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #131a22;
+    --panel-alt: #0e141b;
+    --border: #263445;
+    --text: #e6edf3;
+    --muted: #8b9bb0;
+    --sx: #4caf50;
+    --dx: #9575cd;
+    --amber: #ff9800;
+    --cyan: #00bcd4;
+    --vfo: #00ff41;
+    --danger: #f44336;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: #0d131a;
+    border-bottom: 2px solid var(--border);
+  }
+  .brand {
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--amber);
+    letter-spacing: 0.5px;
+  }
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .ctrl-group label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  .ctrl-group input, .ctrl-group select {
+    background: #090d12;
+    color: #fff;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .score-pill {
+    display: flex;
+    gap: 14px;
+    background: #090d12;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--amber);
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+  }
+  .btn {
+    border: none;
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    transition: opacity 0.15s, transform 0.05s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-power-off { background: var(--danger); }
+  .btn-power-on { background: var(--sx); }
+  .btn-sx { background: var(--sx); }
+  .btn-dx { background: var(--dx); }
+  .btn-amber { background: var(--amber); color: #000; }
+  .btn-muted { background: #1f2b38; color: var(--text); border: 1px solid var(--border); }
+
+  /* MAIN 3-COLUMN SO2R GRID */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 310px 1fr;
+    gap: 12px;
+    padding: 12px;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1080px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .radio-card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .radio-card.left { border: 2px solid var(--sx); }
+  .radio-card.right { border: 2px solid var(--dx); }
+  .cluster-card {
+    background: var(--panel);
+    border: 2px solid var(--amber);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 540px;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .badge {
+    font-size: 0.72rem;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+  .badge-sx { background: rgba(76,175,80,0.2); color: var(--sx); border: 1px solid var(--sx); }
+  .badge-dx { background: rgba(149,117,205,0.2); color: #c5aeff; border: 1px solid var(--dx); }
+  .badge-amber { background: rgba(255,152,0,0.2); color: var(--amber); border: 1px solid var(--amber); }
+
+  /* VFO + S-METER */
+  .vfo-display {
+    background: #05080b;
+    border: 1px solid #1e3a24;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+    font-family: 'Courier New', monospace;
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--vfo);
+    letter-spacing: 1px;
+  }
+  .radio-card.right .vfo-display {
+    border-color: #3a2b5c;
+    color: #d1b3ff;
+  }
+
+  .dial-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: var(--panel-alt);
+    border-radius: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+  }
+  .smeter-box { text-align: center; }
+  .smeter-arc {
+    width: 96px;
+    height: 48px;
+    background: #1a222b;
+    border: 2px solid #394b5e;
+    border-radius: 48px 48px 0 0;
+    position: relative;
+    overflow: hidden;
+    margin: 0 auto 4px;
+  }
+  .smeter-needle {
+    width: 2px;
+    height: 40px;
+    background: var(--danger);
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform-origin: bottom center;
+    transform: rotate(-45deg);
+    transition: transform 0.08s ease-out;
+  }
+  canvas.vfo-knob {
+    width: 105px;
+    height: 105px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .tune-btns {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  .tune-btns button {
+    padding: 6px 2px;
+    font-size: 0.78rem;
+  }
+
+  /* STATUS BAR */
+  .rx-status {
+    background: #090d12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    color: var(--cyan);
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* ENTRY WINDOW */
+  .entry-grid {
+    display: grid;
+    grid-template-columns: 2fr 0.9fr 1fr;
+    gap: 6px;
+  }
+  .entry-field label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-bottom: 3px;
+    font-weight: 700;
+  }
+  .entry-field input {
+    width: 100%;
+    height: 40px;
+    background: #fff;
+    color: #000;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 1rem;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .radio-card.left .entry-field input:focus { outline: none; border-color: var(--sx); box-shadow: 0 0 0 2px rgba(76,175,80,0.3); }
+  .radio-card.right .entry-field input:focus { outline: none; border-color: var(--dx); box-shadow: 0 0 0 2px rgba(149,117,205,0.3); }
+
+  .action-row { display: flex; gap: 6px; }
+  .action-row button { flex: 1; height: 42px; font-size: 0.88rem; }
+
+  /* DX CLUSTER */
+  .cluster-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-right: 3px;
+  }
+  .spot-item {
+    display: grid;
+    grid-template-columns: 62px 1fr 48px;
+    align-items: center;
+    gap: 6px;
+    background: #0b1016;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 8px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .spot-item:hover { background: #17222e; border-color: var(--amber); }
+  .spot-item.tuned { border-color: var(--sx); background: rgba(76,175,80,0.14); }
+  .spot-item.worked { opacity: 0.45; border-color: #2e7d32; }
+  .spot-freq { font-family: 'Courier New', monospace; font-size: 0.8rem; color: var(--vfo); font-weight: 700; }
+  .spot-call { font-weight: 800; font-size: 0.92rem; color: #fff; }
+  .spot-sub { font-size: 0.7rem; color: var(--muted); }
+  .spot-mult {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(255,152,0,0.2);
+    color: var(--amber);
+  }
+  .spot-item.worked .spot-mult { background: rgba(76,175,80,0.25); color: var(--sx); }
+
+  /* LOGBOOK */
+  .log-section {
+    max-width: 1500px;
+    margin: 0 auto 20px;
+    padding: 0 12px;
+  }
+  .log-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .log-wrap { max-height: 200px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center; }
+  th { color: var(--muted); padding: 6px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
+  td { padding: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .hint-bar {
+    text-align: center;
+    font-size: 0.76rem;
+    color: var(--muted);
+    padding: 4px 12px 12px;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="brand">🎧 SO2R CW CONTEST SIMULATOR (40m)</div>
+  <div class="controls-bar">
+    <div class="ctrl-group">
+      <label for="myCallInput">MY CALL:</label>
+      <input id="myCallInput" type="text" value="IU2XYZ" style="width:86px;">
+    </div>
+    <div class="ctrl-group">
+      <label for="wpmSelect">WPM:</label>
+      <select id="wpmSelect">
+        <option value="18">18</option>
+        <option value="20" selected>20</option>
+        <option value="24">24</option>
+        <option value="28">28</option>
+        <option value="32">32</option>
+        <option value="36">36</option>
+      </select>
+    </div>
+    <div class="score-pill">
+      <span style="color:var(--cyan);">QSO: <b id="statQso">0</b></span>
+      <span style="color:var(--amber);">MULT: <b id="statMult">0</b></span>
+      <span style="color:var(--vfo);">SCORE: <b id="statScore">0</b></span>
+      <span style="color:#fff;">⏱ <b id="statTimer">10:00</b></span>
+    </div>
+    <button id="btnPower" class="btn btn-power-off" onclick="togglePower()">📻 ACCENDI RADIO [OFF]</button>
+  </div>
+</div>
+
+<!-- MAIN 3-COLUMN SO2R WORKSPACE -->
+<div class="main-grid">
+
+  <!-- RADIO 1: SINISTRA (S&P / MOLTIPLICATORI) -->
+  <div class="radio-card left">
+    <div class="card-header">
+      <div>
+        <strong style="color:var(--sx); font-size:1.05rem;">RADIO 1 — ORECCHIO SINISTRO</strong>
+        <div style="font-size:0.75rem; color:var(--muted);">Caccia Moltiplicatori (S&amp;P + Pile-up)</div>
+      </div>
+      <span class="badge badge-sx">CANALE SX (L)</span>
+    </div>
+
+    <div id="freqDisplay_left" class="vfo-display">07.034.00 MHz</div>
+
+    <div class="dial-row">
+      <div class="smeter-box">
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER SX</div>
+        <div class="smeter-arc"><div id="sMeterNeedle_left" class="smeter-needle"></div></div>
+        <b id="sMeterText_left" style="color:var(--sx);">S1</b>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:2px; font-weight:700;">VFO 1 (RUOTA)</div>
+        <canvas id="vfoCanvas_left" class="vfo-knob" width="160" height="160"></canvas>
+      </div>
+    </div>
+
+    <div class="tune-btns">
+      <button class="btn btn-muted" onclick="tuneVfoBy('left', -1000)">-1 kHz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('left', -100)">-100 Hz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('left', 100)">+100 Hz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('left', 1000)">+1 kHz</button>
+    </div>
+
+    <div id="status_left" class="rx-status">
+      <span>Seleziona uno spot dal Cluster o ruota il VFO 1</span>
+      <b id="txLed_left" style="color:var(--muted);">RX</b>
+    </div>
+
+    <div class="entry-grid">
+      <div class="entry-field">
+        <label for="callInput_left">1. Call DX (Invio = Chiama)</label>
+        <input id="callInput_left" placeholder="es. VP2E" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'call')">
+      </div>
+      <div class="entry-field">
+        <label for="rstInput_left">2. RST</label>
+        <input id="rstInput_left" value="5NN" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'rst')">
+      </div>
+      <div class="entry-field">
+        <label for="nrInput_left">3. NR Rx</label>
+        <input id="nrInput_left" placeholder="042" autocomplete="off" onkeydown="handleEntryKey(event, 'left', 'nr')">
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-sx" onclick="callOrSubmit('left')">📡 CHIAMA DX / INVIA EXCHANGE (SX)</button>
+    </div>
+  </div>
+
+  <!-- DX CLUSTER (MOLTIPLICATORI) -->
+  <div class="cluster-card">
+    <div class="card-header">
+      <div>
+        <strong style="color:var(--amber);">🌐 DX CLUSTER (MULTS)</strong>
+        <div style="font-size:0.72rem; color:var(--muted);">Clicca per sintonizzare Radio 1</div>
+      </div>
+      <button class="btn btn-muted" style="padding:4px 8px; font-size:0.75rem;" onclick="refreshCluster()">🔄 Aggiorna</button>
+    </div>
+    <div id="clusterList" class="cluster-list"></div>
+  </div>
+
+  <!-- RADIO 2: DESTRA (RUN MODE) -->
+  <div class="radio-card right">
+    <div class="card-header">
+      <div>
+        <strong style="color:#c5aeff; font-size:1.05rem;">RADIO 2 — ORECCHIO DESTRO</strong>
+        <div style="font-size:0.75rem; color:var(--muted);">Modalità RUN (Chiami CQ tu)</div>
+      </div>
+      <span class="badge badge-dx">CANALE DX (R)</span>
+    </div>
+
+    <div id="freqDisplay_right" class="vfo-display">07.015.00 MHz</div>
+
+    <div class="dial-row">
+      <div class="smeter-box">
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:4px; font-weight:700;">S-METER DX</div>
+        <div class="smeter-arc"><div id="sMeterNeedle_right" class="smeter-needle"></div></div>
+        <b id="sMeterText_right" style="color:#c5aeff;">S1</b>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:0.7rem; color:var(--muted); margin-bottom:2px; font-weight:700;">VFO 2 (RUOTA)</div>
+        <canvas id="vfoCanvas_right" class="vfo-knob" width="160" height="160"></canvas>
+      </div>
+    </div>
+
+    <div class="tune-btns">
+      <button class="btn btn-muted" onclick="tuneVfoBy('right', -1000)">-1 kHz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('right', -100)">-100 Hz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('right', 100)">+100 Hz</button>
+      <button class="btn btn-muted" onclick="tuneVfoBy('right', 1000)">+1 kHz</button>
+    </div>
+
+    <div id="status_right" class="rx-status">
+      <span>Premi F1 o "CHIAMA CQ" per aprire il pile-up RUN</span>
+      <b id="txLed_right" style="color:var(--muted);">RX</b>
+    </div>
+
+    <div class="entry-grid">
+      <div class="entry-field">
+        <label for="callInput_right">1. Call Chiamante</label>
+        <input id="callInput_right" placeholder="es. DL1ABC" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'call')">
+      </div>
+      <div class="entry-field">
+        <label for="rstInput_right">2. RST</label>
+        <input id="rstInput_right" value="5NN" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'rst')">
+      </div>
+      <div class="entry-field">
+        <label for="nrInput_right">3. NR Rx</label>
+        <input id="nrInput_right" placeholder="018" autocomplete="off" onkeydown="handleEntryKey(event, 'right', 'nr')">
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-amber" onclick="triggerRunCq()">📢 CHIAMA CQ (F1)</button>
+      <button class="btn btn-dx" onclick="callOrSubmit('right')">💬 RISPONDI / TU (DX)</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="hint-bar">
+  Scorciatoie: <b>Alt + ←</b> Focus Radio 1 (SX) | <b>Alt + →</b> Focus Radio 2 (DX) | <b>F1</b> Chiama CQ su Radio 2 (RUN) | <b>Invio / Tab</b> Avanza e trasmetti
+</div>
+
+<!-- LOGBOOK -->
+<div class="log-section">
+  <div class="log-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong style="color:var(--cyan);">📜 LOGBOOK CONTEST SO2R</strong>
+      <span style="font-size:0.78rem; color:var(--muted);">Progressivo TX corrente: <b id="mySerialBadge" style="color:var(--sx);">001</b></span>
+    </div>
+    <div class="log-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ora</th>
+            <th>Radio</th>
+            <th>Freq</th>
+            <th>Nominativo</th>
+            <th>Mult</th>
+            <th>TX</th>
+            <th>RX</th>
+            <th>Esito</th>
+          </tr>
+        </thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const MORSE = {
+    'A':'.-', 'B':'-...', 'C':'-.-.', 'D':'-..', 'E':'.', 'F':'..-.', 'G':'--.', 'H':'....',
+    'I':'..', 'J':'.---', 'K':'-.-', 'L':'.-..', 'M':'--', 'N':'-.', 'O':'---', 'P':'.--.',
+    'Q':'--.-', 'R':'.-.', 'S':'...', 'T':'-', 'U':'..-', 'V':'...-', 'W':'.--', 'X':'-..-',
+    'Y':'-.--', 'Z':'--..', '0':'-----', '1':'.----', '2':'..---', '3':'...--', '4':'....-',
+    '5':'.....', '6':'-....', '7':'--...', '8':'---..', '9':'----.', '?':'..--..', '/':'-..-.'
+  };
+
+  const DX_POOL = [
+    { call: 'VP2E', mult: 'VP2E', country: 'Anguilla', pileup: 3 },
+    { call: '3B8M', mult: '3B8', country: 'Mauritius', pileup: 3 },
+    { call: 'ZF2A', mult: 'ZF', country: 'Cayman Is', pileup: 2 },
+    { call: 'OH0Z', mult: 'OH0', country: 'Aland Is', pileup: 2 },
+    { call: 'CN2AA', mult: 'CN', country: 'Morocco', pileup: 3 },
+    { call: 'PJ2T', mult: 'PJ2', country: 'Curacao', pileup: 3 },
+    { call: 'P40W', mult: 'P4', country: 'Aruba', pileup: 2 },
+    { call: 'EA8RM', mult: 'EA8', country: 'Canary Is', pileup: 2 },
+    { call: 'TF3W', mult: 'TF', country: 'Iceland', pileup: 1 },
+    { call: 'JW5E', mult: 'JW', country: 'Svalbard', pileup: 2 },
+    { call: '9A1A', mult: '9A', country: 'Croatia', pileup: 1 },
+    { call: 'LZ9W', mult: 'LZ', country: 'Bulgaria', pileup: 1 },
+    { call: 'K3LR', mult: 'K', country: 'USA', pileup: 2 },
+    { call: 'JA1YPA', mult: 'JA', country: 'Japan', pileup: 2 },
+    { call: 'PY2XB', mult: 'PY', country: 'Brazil', pileup: 2 },
+    { call: 'VK2IA', mult: 'VK', country: 'Australia', pileup: 3 },
+    { call: 'G3P', mult: 'G', country: 'England', pileup: 1 },
+    { call: 'SM2M', mult: 'SM', country: 'Sweden', pileup: 1 }
+  ];
+
+  const EU_PREFIXES = ['DL1','DL2','F5','F6','G3','G4','HA5','HB9','IK2','IU4','IZ3','OE1','OK1','OK2','OM3','ON4','PA3','S51','SP2','YO3'];
+
+  function randomEuCall() {
+    const p = EU_PREFIXES[Math.floor(Math.random() * EU_PREFIXES.length)];
+    const l = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    return p + l() + l() + (Math.random() < 0.7 ? l() : '');
+  }
+
+  function makeRadio(id, mode, freqHz) {
+    return {
+      id, mode,
+      vfoFreqHz: freqHz,
+      vfoAngle: 0,
+      stations: [],
+      activeStation: null,
+      step: 'IDLE', // IDLE, LISTENING, CALL_MATCHED, COMPLETED
+      busGain: null,
+      noiseNode: null,
+      noiseGain: null
+    };
+  }
+
+  const state = {
+    powerOn: false,
+    audioCtx: null,
+    merger: null,
+    transmitting: null, // null | 'left' | 'right'
+    timeRemaining: 600,
+    timerId: null,
+    audioLoopId: null,
+    mySerial: 1,
+    qsos: 0,
+    mults: new Set(),
+    logbook: [],
+    radios: {
+      left: makeRadio('left', 'sp', 7034000),
+      right: makeRadio('right', 'run', 7015000)
+    }
+  };
+
+  function getMyCall() {
+    const el = document.getElementById('myCallInput');
+    return (el && el.value.trim()) ? el.value.trim().toUpperCase() : 'IU2XYZ';
+  }
+  function getWpm() {
+    return parseInt(document.getElementById('wpmSelect').value, 10) || 20;
+  }
+  function setStatus(side, text) {
+    const box = document.getElementById(`status_${side}`);
+    if (box) box.querySelector('span').textContent = text;
+  }
+  function setTxLed(side, isTx) {
+    const led = document.getElementById(`txLed_${side}`);
+    if (!led) return;
+    led.textContent = isTx ? 'TX 🔴' : 'RX';
+    led.style.color = isTx ? '#f44336' : 'var(--muted)';
+  }
+
+  /* =========================================================
+     AUDIO ENGINE: HARD-SPLIT STEREO (0 = LEFT, 1 = RIGHT)
+     ========================================================= */
+  function initAudio() {
+    if (!state.audioCtx) {
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+    try {
+      if (state.audioCtx.destination.maxChannelCount >= 2) {
+        state.audioCtx.destination.channelCount = 2;
+        state.audioCtx.destination.channelCountMode = 'explicit';
+      }
+    } catch (e) {}
+
+    if (!state.merger) {
+      state.merger = state.audioCtx.createChannelMerger(2);
+      state.merger.connect(state.audioCtx.destination);
+    }
+
+    ['left', 'right'].forEach((side, chIdx) => {
+      const r = state.radios[side];
+      if (r.busGain) return;
+
+      r.busGain = state.audioCtx.createGain();
+      r.busGain.channelCount = 1;
+      r.busGain.channelCountMode = 'explicit';
+      r.busGain.gain.value = 1.0;
+      r.busGain.connect(state.merger, 0, chIdx); // 0 = SX, 1 = DX
+
+      // Rumore QRN indipendente per canale
+      const bufSize = state.audioCtx.sampleRate * 2;
+      const buf = state.audioCtx.createBuffer(1, bufSize, state.audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.16;
+
+      r.noiseNode = state.audioCtx.createBufferSource();
+      r.noiseNode.buffer = buf;
+      r.noiseNode.loop = true;
+
+      const filter = state.audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = side === 'left' ? 580 : 640;
+      filter.Q.value = 2.6;
+
+      r.noiseGain = state.audioCtx.createGain();
+      r.noiseGain.gain.value = 0.05;
+
+      r.noiseNode.connect(filter);
+      filter.connect(r.noiseGain);
+      r.noiseGain.connect(r.busGain);
+      r.noiseNode.start();
+    });
+  }
+
+  function stopAudio() {
+    ['left', 'right'].forEach(side => {
+      const r = state.radios[side];
+      clearSideAudio(side);
+      if (r.noiseNode) { try { r.noiseNode.stop(); } catch(e){} r.noiseNode = null; }
+      if (r.busGain) { try { r.busGain.disconnect(); } catch(e){} r.busGain = null; }
+      r.noiseGain = null;
+    });
+    if (state.merger) { try { state.merger.disconnect(); } catch(e){} state.merger = null; }
+  }
+
+  function clearSideAudio(side) {
+    state.radios[side].stations.forEach(st => {
+      st.playToken = (st.playToken || 0) + 1;
+      st.isPlaying = false;
+      if (st.retryTimer) { clearTimeout(st.retryTimer); st.retryTimer = null; }
+    });
+  }
+
+  /* =========================================================
+     SINTESI MORSE SU CANALE DEDICATO
+     ========================================================= */
+  function playMorseOnSide(side, text, freqHzOffset, volume, onDone, stationObj = null, customWpm = null) {
+    if (!state.powerOn || !state.audioCtx) { if (onDone) onDone(); return; }
+    const radio = state.radios[side];
+    if (!radio.busGain) { if (onDone) onDone(); return; }
+
+    const token = stationObj ? (++stationObj.playToken) : 0;
+    const wpm = customWpm || getWpm();
+    const unitSec = 1.2 / wpm;
+    const clean = String(text || '').toUpperCase();
+    let delayMs = 0;
+
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (ch === ' ') { delayMs += unitSec * 4 * 1000; continue; }
+      const code = MORSE[ch];
+      if (!code) continue;
+
+      for (let j = 0; j < code.length; j++) {
+        const durMs = (code[j] === '-' ? 3 : 1) * unitSec * 1000;
+        const scheduledDelay = delayMs;
+
+        setTimeout(() => {
+          if (!state.powerOn || !state.audioCtx || !radio.busGain) return;
+          if (stationObj && token !== stationObj.playToken) return;
+          if (stationObj && state.transmitting === side) return;
+
+          // Calcola attenuazione filtro CW in tempo reale per stazioni RX
+          let vol = volume;
+          let pitch = 600 + freqHzOffset;
+          if (stationObj) {
+            const diff = Math.abs(stationObj.freqHz - radio.vfoFreqHz);
+            if (diff > 340) return;
+            const prox = diff <= 100 ? 1.0 : Math.max(0, 1 - Math.pow((diff - 100) / 240, 2));
+            if (prox <= 0.02) return;
+            const qsb = 0.25 + 0.75 * Math.abs(Math.sin((Date.now() / 1000) * (2 * Math.PI / stationObj.qsbSec)));
+            vol = volume * prox * qsb;
+            pitch = Math.max(300, Math.min(1150, 600 + (stationObj.freqHz - radio.vfoFreqHz)));
+          }
+
+          try {
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = pitch;
+
+            const now = state.audioCtx.currentTime;
+            const start = now + 0.004;
+            const end = start + (durMs / 1000);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(vol, start + 0.005);
+            gain.gain.setValueAtTime(vol, Math.max(start + 0.006, end - 0.005));
+            gain.gain.linearRampToValueAtTime(0.001, end);
+
+            osc.connect(gain);
+            gain.connect(radio.busGain);
+            osc.start(start);
+            osc.stop(end);
+          } catch (e) {}
+        }, scheduledDelay);
+
+        delayMs += durMs + unitSec * 1000;
+      }
+      delayMs += unitSec * 2 * 1000;
+    }
+
+    setTimeout(() => {
+      if (stationObj && token !== stationObj.playToken) return;
+      if (onDone) onDone();
+    }, delayMs + 220);
+  }
+
+  function transmitSidetone(side, text, onDone) {
+    if (!state.powerOn || state.transmitting !== null) return;
+    state.transmitting = side;
+    setTxLed(side, true);
+    clearSideAudio(side); // Muta RX sul lato in TX
+
+    const pitchOffset = side === 'left' ? 40 : 100;
+    playMorseOnSide(side, text, pitchOffset, 0.22, () => {
+      state.transmitting = null;
+      setTxLed(side, false);
+      if (onDone) onDone();
+    }, null, getWpm());
+  }
+
+  /* =========================================================
+     DX CLUSTER & SIMULAZIONE PILE-UP SU RADIO 1 (SX - S&P)
+     ========================================================= */
+  window.refreshCluster = function() {
+    const left = state.radios.left;
+    clearSideAudio('left');
+    left.stations = [];
+
+    const shuffled = [...DX_POOL].sort(() => Math.random() - 0.5).slice(0, 12);
+    shuffled.forEach((item, idx) => {
+      const freqHz = 7004000 + idx * 7500 + Math.floor(Math.random() * 2500);
+      left.stations.push({
+        id: `dx_${idx}_${Date.now()}`,
+        callsign: item.call,
+        mult: item.mult,
+        country: item.country,
+        pileupLevel: item.pileup,
+        freqHz,
+        rst: '5NN',
+        serialNum: String(Math.floor(10 + Math.random() * 240)).padStart(3, '0'),
+        sMeterBase: Math.floor(5 + Math.random() * 5),
+        qsbSec: 4 + Math.random() * 4,
+        playToken: 0,
+        isPlaying: false,
+        completed: false,
+        phase: 'CQ', // CQ -> PILEUP -> WORKING_OTHER | WORKING_USER
+        userCalled: false
+      });
+    });
+
+    // Ordina per frequenza
+    left.stations.sort((a, b) => a.freqHz - b.freqHz);
+    renderCluster();
+  };
+
+  function renderCluster() {
+    const list = document.getElementById('clusterList');
+    if (!list) return;
+    list.innerHTML = '';
+
+    const leftVfo = state.radios.left.vfoFreqHz;
+    state.radios.left.stations.forEach(st => {
+      const isTuned = Math.abs(st.freqHz - leftVfo) <= 150;
+      const div = document.createElement('div');
+      div.className = `spot-item ${isTuned ? 'tuned' : ''} ${st.completed ? 'worked' : ''}`;
+      div.onclick = () => selectClusterSpot(st);
+      const dots = '🔥'.repeat(st.pileupLevel);
+      div.innerHTML = `
+        <div class="spot-freq">${(st.freqHz / 1000).toFixed(1)}</div>
+        <div>
+          <div class="spot-call">${st.callsign} ${st.completed ? '✅' : ''}</div>
+          <div class="spot-sub">${st.country} · ${dots}</div>
+        </div>
+        <div class="spot-mult">${st.mult}</div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function selectClusterSpot(st) {
+    const left = state.radios.left;
+    clearSideAudio('left');
+    left.vfoFreqHz = st.freqHz;
+    left.activeStation = st;
+    left.step = st.completed ? 'IDLE' : 'LISTENING';
+    st.userCalled = false;
+
+    updateFreqDisplay('left');
+    renderCluster();
+
+    const callIn = document.getElementById('callInput_left');
+    const nrIn = document.getElementById('nrInput_left');
+    if (callIn) { callIn.value = st.callsign; callIn.focus(); }
+    if (nrIn) nrIn.value = '';
+
+    setStatus('left', `Sintonizzato su ${st.callsign} (${st.country}) — Ascolta CQ e chiama!`);
+  }
+
+  function runSpStationCycle(st) {
+    const left = state.radios.left;
+    if (!state.powerOn || st.completed || st.isPlaying || state.transmitting === 'left') return;
+
+    st.isPlaying = true;
+    const myCall = getMyCall();
+
+    if (left.step === 'CALL_MATCHED' && left.activeStation === st) {
+      // Il DX ha risposto a noi!
+      playMorseOnSide('left', `${myCall} ${st.rst} ${st.serialNum}`, 0, 0.16, () => {
+        st.isPlaying = false;
+      }, st);
+      return;
+    }
+
+    // Ciclo normale DX: chiama CQ -> poi altri OM lo chiamano in pile-up!
+    playMorseOnSide('left', `CQ TEST ${st.callsign} ${st.callsign} TEST`, 0, 0.16, () => {
+      if (!state.powerOn || st.completed) { st.isPlaying = false; return; }
+
+      // Simula 1-2 OM che chiamano il DX sullo stesso canale (orecchio SX)
+      const numOms = Math.min(2, st.pileupLevel);
+      const omCalls = [];
+      for (let k = 0; k < numOms; k++) {
+        const om = randomEuCall();
+        omCalls.push(om);
+        const fakeSt = {
+          freqHz: st.freqHz + Math.floor(-140 + Math.random() * 280),
+          qsbSec: 5,
+          playToken: 0
+        };
+        setTimeout(() => {
+          if (state.powerOn && state.transmitting !== 'left' && left.step !== 'CALL_MATCHED') {
+            playMorseOnSide('left', om, 0, 0.10, null, fakeSt, getWpm() + (k % 2 === 0 ? 2 : -2));
+          }
+        }, 250 + k * 140);
+      }
+
+      // Dopo la finestra di chiamata, se l'utente non ha già preso il DX, il DX lavora un altro OM
+      setTimeout(() => {
+        if (!state.powerOn || st.completed || (left.activeStation === st && left.step === 'CALL_MATCHED')) {
+          st.isPlaying = false;
+          return;
+        }
+        const luckyOm = omCalls[0];
+        if (luckyOm && Math.random() < 0.65) {
+          playMorseOnSide('left', `${luckyOm} 5NN ${st.serialNum}`, 0, 0.15, () => {
+            setTimeout(() => { st.isPlaying = false; }, 1200);
+          }, st);
+        } else {
+          setTimeout(() => { st.isPlaying = false; }, 1100);
+        }
+      }, 2100);
+    }, st);
+  }
+
+  /* =========================================================
+     RADIO 2 (DX - RUN MODE)
+     ========================================================= */
+  window.triggerRunCq = function() {
+    if (!state.powerOn || state.transmitting !== null) return;
+    const right = state.radios.right;
+    const myCall = getMyCall();
+
+    right.step = 'IDLE';
+    right.activeStation = null;
+    right.stations = right.stations.filter(s => !s.completed);
+    setStatus('right', `TX: CQ TEST ${myCall} ...`);
+
+    transmitSidetone('right', `CQ TEST ${myCall} ${myCall} TEST`, () => {
+      if (!state.powerOn) return;
+      const numNew = right.stations.length > 0 ? Math.floor(Math.random() * 2) : Math.floor(2 + Math.random() * 2);
+
+      for (let i = 0; i < numNew; i++) {
+        let c = randomEuCall();
+        while (right.stations.some(s => s.callsign === c)) c = randomEuCall();
+        right.stations.push({
+          id: `run_${Date.now()}_${i}`,
+          callsign: c,
+          mult: c.substring(0, 2),
+          freqHz: right.vfoFreqHz + Math.floor(-200 + Math.random() * 400),
+          rst: '5NN',
+          serialNum: String(Math.floor(1 + Math.random() * 120)).padStart(3, '0'),
+          sMeterBase: Math.floor(5 + Math.random() * 5),
+          qsbSec: 3 + Math.random() * 4,
+          playToken: 0,
+          isPlaying: false,
+          isPartial: false,
+          completed: false
+        });
+      }
+
+      right.step = 'LISTENING';
+      setStatus('right', `Pile-up RUN attivo (${right.stations.length} chiamanti su orecchio DX)`);
+      right.stations.forEach((st, idx) => {
+        setTimeout(() => {
+          if (state.powerOn && right.step === 'LISTENING' && !st.completed) {
+            playRunCaller(st);
+          }
+        }, 250 + idx * 110);
+      });
+    });
+  };
+
+  function playRunCaller(st) {
+    const right = state.radios.right;
+    if (!state.powerOn || st.completed || st.isPlaying || state.transmitting === 'right') return;
+    st.isPlaying = true;
+
+    let msg = st.callsign;
+    if (right.step === 'CALL_MATCHED' && right.activeStation === st) {
+      msg = `R ${st.rst} ${st.serialNum}`;
+    } else if (st.isPartial) {
+      msg = `${st.callsign} ${st.callsign}`;
+      st.isPartial = false;
+    }
+
+    playMorseOnSide('right', msg, 0, 0.15, () => {
+      setTimeout(() => { st.isPlaying = false; }, 650);
+    }, st);
+  }
+
+  /* =========================================================
+     GESTIONE INVIO / QSO (ENTRAMBE LE RADIO)
+     ========================================================= */
+  window.handleEntryKey = function(e, side, field) {
+    if (e.key !== 'Enter' && e.key !== 'Tab') return;
+    e.preventDefault();
+    if (field === 'call') {
+      callOrSubmit(side);
+    } else if (field === 'rst') {
+      document.getElementById(`nrInput_${side}`).focus();
+    } else {
+      callOrSubmit(side);
+    }
+  };
+
+  window.callOrSubmit = function(side) {
+    if (!state.powerOn || state.transmitting !== null) return;
+    const radio = state.radios[side];
+    const callIn = document.getElementById(`callInput_${side}`);
+    const rstIn = document.getElementById(`rstInput_${side}`);
+    const nrIn = document.getElementById(`nrInput_${side}`);
+
+    const callVal = callIn.value.trim().toUpperCase();
+    const rstVal = rstIn.value.trim().toUpperCase() || '5NN';
+    const nrVal = nrIn.value.trim().toUpperCase();
+    if (!callVal) { callIn.focus(); return; }
+
+    const myCall = getMyCall();
+    const mySer = String(state.mySerial).padStart(3, '0');
+
+    // SE SIAMO GIA' IN CALL_MATCHED -> CHIUDI QSO E LOGGA
+    if (radio.step === 'CALL_MATCHED' && radio.activeStation) {
+      const st = radio.activeStation;
+      const txText = (side === 'right') ? `TU ${myCall}` : `5NN ${mySer}`;
+
+      transmitSidetone(side, txText, () => {
+        const okRst = rstVal.replace(/599/g, '5NN') === st.rst;
+        const okNr = (parseInt(nrVal, 10) === parseInt(st.serialNum, 10)) && nrVal !== '';
+        const ok = okRst && okNr;
+
+        st.completed = true;
+        radio.step = 'IDLE';
+        radio.activeStation = null;
+
+        if (ok) {
+          state.qsos++;
+          state.mults.add(st.mult);
+        }
+
+        state.logbook.unshift({
+          num: state.logbook.length + 1,
+          time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+          radio: side === 'left' ? 'SX (S&P)' : 'DX (RUN)',
+          freq: (st.freqHz / 1000).toFixed(1),
+          call: st.callsign,
+          mult: st.mult,
+          tx: `5NN ${mySer}`,
+          rx: `${rstVal} ${nrVal || '---'}`,
+          ok
+        });
+
+        state.mySerial++;
+        document.getElementById('mySerialBadge').textContent = String(state.mySerial).padStart(3, '0');
+        callIn.value = '';
+        rstIn.value = '5NN';
+        nrIn.value = '';
+        callIn.focus();
+
+        updateScoreUI();
+        renderLogbook();
+        if (side === 'left') {
+          renderCluster();
+          playMorseOnSide('left', `TU ${st.callsign} TEST`, 0, 0.14, null, st);
+          setStatus('left', ok ? `✅ QSO con ${st.callsign} loggato!` : `❌ Errore NR/RST su ${st.callsign}`);
+        } else {
+          setStatus('right', ok ? `✅ QSO RUN con ${st.callsign} loggato!` : `❌ Errore NR/RST su ${st.callsign}`);
+          const rem = radio.stations.filter(s => !s.completed);
+          if (rem.length > 0) {
+            radio.step = 'LISTENING';
+            rem.forEach((rSt, idx) => setTimeout(() => playRunCaller(rSt), 350 + idx * 100));
+          } else {
+            setTimeout(() => { if (state.powerOn && radio.step === 'IDLE') triggerRunCq(); }, 800);
+          }
+        }
+      });
+      return;
+    }
+
+    // ALTRIMENTI: CHIAMATA INIZIALE
+    if (side === 'left') {
+      // S&P: Chiamiamo il DX sintonizzato e speriamo di battere il pile-up!
+      const target = radio.stations.find(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 300);
+      setStatus('left', `TX: ${myCall} ... (in attesa risposta DX)`);
+
+      transmitSidetone('left', myCall, () => {
+        if (!target) {
+          setStatus('left', 'Nessuna stazione DX su questa frequenza.');
+          return;
+        }
+        // Probabilità di bucare il pile-up (più alta se il pile-up è leggero)
+        const winChance = target.pileupLevel === 1 ? 0.85 : (target.pileupLevel === 2 ? 0.65 : 0.48);
+        if (Math.random() <= winChance) {
+          radio.activeStation = target;
+          radio.step = 'CALL_MATCHED';
+          setStatus('left', `🎯 ${target.callsign} TI HA RISPOSTO! Copia il NR e premi Invio.`);
+          nrIn.focus();
+          setTimeout(() => runSpStationCycle(target), 350);
+        } else {
+          const otherOm = randomEuCall();
+          setStatus('left', `⚠️ ${target.callsign} ha risposto a ${otherOm}. Riprova!`);
+          playMorseOnSide('left', `${otherOm} 5NN ${target.serialNum}`, 0, 0.15, null, target);
+        }
+      });
+    } else {
+      // RUN: Rispondiamo a un chiamante del nostro pile-up
+      const cands = radio.stations.filter(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 350);
+      let best = null, exact = false, partial = false;
+
+      for (const s of cands) {
+        if (s.callsign === callVal) { best = s; exact = true; break; }
+        if (callVal.length >= 2 && s.callsign.includes(callVal)) { best = s; partial = true; }
+      }
+
+      const txMsg = exact ? `${callVal} 5NN ${mySer}` : `${callVal} ?`;
+      transmitSidetone('right', txMsg, () => {
+        if (exact && best) {
+          radio.activeStation = best;
+          radio.step = 'CALL_MATCHED';
+          setStatus('right', `Confermato ${best.callsign} — Copia NR e premi Invio.`);
+          nrIn.focus();
+          setTimeout(() => playRunCaller(best), 300);
+        } else if (partial && best) {
+          best.isPartial = true;
+          setStatus('right', `Parziale "${callVal} ?" — Il chiamante ripete il nominativo.`);
+          setTimeout(() => playRunCaller(best), 300);
+        } else {
+          setStatus('right', `Nessun chiamante trovato per "${callVal}".`);
+        }
+      });
+    }
+  };
+
+  /* =========================================================
+     LOOP AUDIO & S-METER (ENTRAMBI I RICEVITORI)
+     ========================================================= */
+  function startAudioLoop() {
+    if (state.audioLoopId) clearInterval(state.audioLoopId);
+    state.audioLoopId = setInterval(() => {
+      if (!state.powerOn || !state.audioCtx) return;
+      const t = Date.now() / 1000;
+
+      ['left', 'right'].forEach((side, idx) => {
+        const r = state.radios[side];
+        if (state.transmitting === side) {
+          if (r.noiseGain) r.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+          updateSMeter(side, 10);
+          return;
+        }
+
+        const qrn = 0.035 + 0.03 * Math.sin(t * 0.4 + idx * 1.9) + 0.015 * Math.random();
+        if (r.noiseGain) r.noiseGain.gain.setValueAtTime(qrn, state.audioCtx.currentTime);
+
+        let maxS = Math.round(1 + qrn * 14);
+        r.stations.forEach(st => {
+          if (st.completed) return;
+          const diff = Math.abs(st.freqHz - r.vfoFreqHz);
+          if (diff <= 320) {
+            const prox = diff <= 100 ? 1 : Math.max(0, 1 - Math.pow((diff - 100) / 220, 2));
+            const qsb = 0.25 + 0.75 * Math.abs(Math.sin(t * (2 * Math.PI / st.qsbSec)));
+            maxS = Math.max(maxS, Math.round(st.sMeterBase * prox * qsb));
+
+            if (side === 'left' && !st.isPlaying) {
+              runSpStationCycle(st);
+            } else if (side === 'right' && r.step === 'LISTENING' && !st.isPlaying) {
+              if (!r.activeStation || r.activeStation === st) {
+                if (!st.retryTimer) {
+                  st.retryTimer = setTimeout(() => {
+                    st.retryTimer = null;
+                    if (state.powerOn && r.step === 'LISTENING' && !st.completed) playRunCaller(st);
+                  }, 300 + Math.random() * 600);
+                }
+              }
+            }
+          }
+        });
+        updateSMeter(side, maxS);
+      });
+    }, 140);
+  }
+
+  /* =========================================================
+     VFO DIALS (2 MANOPOLE RUOTABILI INDIPENDENTI)
+     ========================================================= */
+  function drawDial(side) {
+    const canvas = document.getElementById(`vfoCanvas_${side}`);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = 160, h = 160, cx = 80, cy = 80, rad = 68;
+    const accent = side === 'left' ? '#4caf50' : '#9575cd';
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = '#18212b';
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(state.radios[side].vfoAngle);
+
+    ctx.beginPath();
+    ctx.arc(0, -rad + 18, 10, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    for (let a = 0; a < 360; a += 30) {
+      const r = a * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(r) * (rad - 12), Math.sin(r) * (rad - 12));
+      ctx.lineTo(Math.cos(r) * (rad - 4), Math.sin(r) * (rad - 4));
+      ctx.strokeStyle = '#556677';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function bindDial(side) {
+    const canvas = document.getElementById(`vfoCanvas_${side}`);
+    let dragging = false, lastAngle = 0;
+
+    const getAngle = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return Math.atan2(cy - (rect.top + rect.height / 2), cx - (rect.left + rect.width / 2));
+    };
+
+    const start = (e) => { dragging = true; lastAngle = getAngle(e); };
+    const move = (e) => {
+      if (!dragging) return;
+      const cur = getAngle(e);
+      let delta = cur - lastAngle;
+      if (delta > Math.PI) delta -= 2 * Math.PI;
+      if (delta < -Math.PI) delta += 2 * Math.PI;
+      lastAngle = cur;
+      state.radios[side].vfoAngle += delta;
+      tuneVfoBy(side, Math.round((delta / (2 * Math.PI)) * 10000));
+      drawDial(side);
+    };
+    const end = () => { dragging = false; };
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('touchstart', start, { passive: true });
+    window.addEventListener('mousemove', move);
+    window.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('mouseup', end);
+    window.addEventListener('touchend', end);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 50 : -50;
+      state.radios[side].vfoAngle += (step > 0 ? 0.12 : -0.12);
+      tuneVfoBy(side, step);
+      drawDial(side);
+    });
+
+    drawDial(side);
+  }
+
+  window.tuneVfoBy = function(side, stepHz) {
+    const r = state.radios[side];
+    r.vfoFreqHz = Math.max(7000000, Math.min(7200000, r.vfoFreqHz + stepHz));
+    updateFreqDisplay(side);
+    if (side === 'left') renderCluster();
+  };
+
+  function updateFreqDisplay(side) {
+    const hz = state.radios[side].vfoFreqHz;
+    const mhz = (hz / 1000000).toFixed(5).split('.');
+    document.getElementById(`freqDisplay_${side}`).textContent =
+      `0${mhz[0]}.${mhz[1].slice(0,3)}.${mhz[1].slice(3,5)} MHz`;
+  }
+
+  function updateSMeter(side, sVal) {
+    const clamped = Math.max(0, Math.min(10, sVal));
+    const needle = document.getElementById(`sMeterNeedle_${side}`);
+    const txt = document.getElementById(`sMeterText_${side}`);
+    if (needle) needle.style.transform = `rotate(${-45 + clamped * 9}deg)`;
+    if (txt) txt.textContent = clamped >= 9 ? 'S9+' : `S${clamped}`;
+  }
+
+  function updateScoreUI() {
+    const multCount = state.mults.size;
+    document.getElementById('statQso').textContent = state.qsos;
+    document.getElementById('statMult').textContent = multCount;
+    document.getElementById('statScore').textContent = state.qsos * Math.max(1, multCount);
+  }
+
+  function renderLogbook() {
+    const body = document.getElementById('logTableBody');
+    body.innerHTML = state.logbook.map(r => `
+      <tr>
+        <td><b>${r.num}</b></td>
+        <td>${r.time}</td>
+        <td style="color:${r.radio.startsWith('SX') ? 'var(--sx)' : '#c5aeff'}; font-weight:700;">${r.radio}</td>
+        <td>${r.freq}</td>
+        <td><b>${r.call}</b></td>
+        <td style="color:var(--amber); font-weight:700;">${r.mult}</td>
+        <td>${r.tx}</td>
+        <td>${r.rx}</td>
+        <td style="color:${r.ok ? 'var(--sx)' : 'var(--danger)'}; font-weight:700;">${r.ok ? 'OK ✅' : 'ERR ❌'}</td>
+      </tr>
+    `).join('');
+  }
+
+  /* =========================================================
+     POWER & TIMER & SCORCIATOIE
+     ========================================================= */
+  window.togglePower = function() {
+    state.powerOn = !state.powerOn;
+    const btn = document.getElementById('btnPower');
+    if (state.powerOn) {
+      btn.className = 'btn btn-power-on';
+      btn.textContent = '📻 RADIO ACCESA [ON]';
+      initAudio();
+      startAudioLoop();
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = setInterval(() => {
+        if (state.timeRemaining > 0) {
+          state.timeRemaining--;
+          const m = String(Math.floor(state.timeRemaining / 60)).padStart(2, '0');
+          const s = String(state.timeRemaining % 60).padStart(2, '0');
+          document.getElementById('statTimer').textContent = `${m}:${s}`;
+        }
+      }, 1000);
+    } else {
+      btn.className = 'btn btn-power-off';
+      btn.textContent = '📻 ACCENDI RADIO [OFF]';
+      stopAudio();
+      if (state.audioLoopId) clearInterval(state.audioLoopId);
+      if (state.timerId) clearInterval(state.timerId);
+    }
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      triggerRunCq();
+    } else if (e.altKey && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      document.getElementById('callInput_left').focus();
+    } else if (e.altKey && e.key === 'ArrowRight') {
+      e.preventDefault();
+      document.getElementById('callInput_right').focus();
+    }
+  });
+
+  // INIT
+  bindDial('left');
+  bindDial('right');
+  updateFreqDisplay('left');
+  updateFreqDisplay('right');
+  refreshCluster();
+})();
+</script>
+</body>
+</html>
