@@ -1080,6 +1080,7 @@
         playToken: 0,
         isPlaying: false,
         retryTimer: null,
+        waitingMyPartial: false,
         completed: false
       });
     });
@@ -1119,6 +1120,7 @@
     left.vfoFreqHz = st.freqHz;
     left.activeStation = st;
     left.step = st.completed ? 'IDLE' : 'LISTENING';
+    st.waitingMyPartial = false;
 
     updateFreqDisplay('left');
     renderCluster();
@@ -1344,25 +1346,85 @@
 
     if (side === 'left') {
       const target = radio.stations.find(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 300);
-      setStatus('left', `TX: ${myCall} ... (in attesa risposta DX)`);
+      setStatus('left', `TX: ${myCall} ... (in ascolto risposta DX)`);
 
       transmitSidetone('left', myCall, () => {
         if (!target) {
           setStatus('left', 'Nessuna stazione DX su questa frequenza.');
           return;
         }
-        const winChance = target.pileupLevel === 1 ? 0.85 : (target.pileupLevel === 2 ? 0.65 : 0.48);
-        if (Math.random() <= winChance) {
-          radio.activeStation = target;
-          radio.step = 'CALL_MATCHED';
-          setStatus('left', `🎯 ${target.callsign} TI HA RISPOSTO! Copia il NR e premi Invio o F2.`);
-          nrIn.focus();
-          setTimeout(() => runSpStationCycle(target), 350);
-        } else {
-          const otherOm = randomEuCall();
-          setStatus('left', `⚠️ ${target.callsign} ha risposto a ${otherOm}. Riprova!`);
-          playMorseOnSide('left', `${otherOm} 5NN ${target.serialNum}`, 0, 0.15, null, target);
-        }
+
+        // Calcola quanto bene ti sente il DX in base a segnale, QSB attuale e pile-up
+        const t = Date.now() / 1000;
+        const qsbNow = 0.25 + 0.75 * Math.abs(Math.sin(t * (2 * Math.PI / target.qsbSec)));
+        const signalQuality = (target.sMeterBase / 10) * 0.6 + qsbNow * 0.4;
+        const pileupPenalty = target.pileupLevel === 1 ? 0 : (target.pileupLevel === 2 ? 0.18 : 0.32);
+        const partialBonus = target.waitingMyPartial ? 0.35 : 0;
+        const copyScore = Math.max(0.1, Math.min(0.95, signalQuality - pileupPenalty + partialBonus));
+
+        // Pausa realistica di reazione del DX (800ms - 1500ms)
+        const rxDelayMs = 800 + Math.floor(Math.random() * 700);
+        target.isPlaying = true;
+
+        setTimeout(() => {
+          if (!state.powerOn || target.completed || state.transmitting === 'left') {
+            target.isPlaying = false;
+            return;
+          }
+
+          const roll = Math.random();
+
+          // 1. FULL COPY: Ti ha sentito bene!
+          if (roll < copyScore * 0.72) {
+            target.waitingMyPartial = false;
+            radio.activeStation = target;
+            radio.step = 'CALL_MATCHED';
+            setStatus('left', `🎯 ${target.callsign} TI HA RISPOSTO! Copia il NR e premi Invio o F2.`);
+            nrIn.focus();
+            target.isPlaying = false;
+            runSpStationCycle(target);
+          }
+          // 2. PARTIAL COPY: Copia solo un pezzo del tuo nominativo ("XYZ ?")
+          else if (roll < copyScore) {
+            target.waitingMyPartial = true;
+            const partial = myCall.length >= 4 ? myCall.slice(-3) : myCall.slice(0, 2);
+            setStatus('left', `📡 ${target.callsign} ti sente parziale ("${partial} ?") — Richiamalo!`);
+            playMorseOnSide('left', `${partial} ?`, 0, 0.15, () => {
+              target.retryTimer = setTimeout(() => {
+                target.retryTimer = null;
+                target.waitingMyPartial = false;
+                target.isPlaying = false;
+              }, 4000);
+            }, target);
+          }
+          // 3. COPERTO DA UN ALTRO OM: Il DX lavora un'altra stazione e poi chiude con TU
+          else if (roll < 0.85) {
+            target.waitingMyPartial = false;
+            const otherOm = randomEuCall();
+            setStatus('left', `⚠️ ${target.callsign} sta lavorando ${otherOm}... attendi il TU.`);
+            playMorseOnSide('left', `${otherOm} 5NN ${target.serialNum}`, 0, 0.15, () => {
+              target.retryTimer = setTimeout(() => {
+                if (!state.powerOn || target.completed) { target.isPlaying = false; return; }
+                playMorseOnSide('left', `TU ${target.callsign} TEST`, 0, 0.15, () => {
+                  setStatus('left', `✅ ${target.callsign} libero! Richiamalo ora (F1 / F4).`);
+                  target.retryTimer = setTimeout(() => {
+                    target.retryTimer = null;
+                    target.isPlaying = false;
+                  }, 2500);
+                }, target);
+              }, 2200);
+            }, target);
+          }
+          // 4. NON TI HA SENTITO (QSB/QRM): Silenzio e poi riprende CQ
+          else {
+            target.waitingMyPartial = false;
+            setStatus('left', `🌫️ ${target.callsign} non ti ha sentito (QSB/QRM). Riprova tra poco.`);
+            target.retryTimer = setTimeout(() => {
+              target.retryTimer = null;
+              target.isPlaying = false;
+            }, 2200);
+          }
+        }, rxDelayMs);
       });
     } else {
       const cands = radio.stations.filter(s => !s.completed && Math.abs(s.freqHz - radio.vfoFreqHz) <= 350);
