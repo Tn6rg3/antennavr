@@ -409,14 +409,14 @@
 <!-- BARRA TASTI FUNZIONE MORSE RUNNER (F1 - F8) -->
 <div class="macro-bar">
   <div id="macroTargetBadge" class="macro-target">TX ATTIVA: RADIO 2 (RUN)</div>
-  <button class="macro-btn" onclick="triggerMacro('F1')"><span>F1</span> CQ</button>
-  <button class="macro-btn" onclick="triggerMacro('F2')"><span>F2</span> 5NN NR</button>
-  <button class="macro-btn" onclick="triggerMacro('F3')"><span>F3</span> TU</button>
-  <button class="macro-btn" onclick="triggerMacro('F4')"><span>F4</span> MY CALL</button>
-  <button class="macro-btn" onclick="triggerMacro('F5')"><span>F5</span> HIS CALL</button>
-  <button class="macro-btn" onclick="triggerMacro('F6')"><span>F6</span> NR?</button>
-  <button class="macro-btn" onclick="triggerMacro('F7')"><span>F7</span> ?</button>
-  <button class="macro-btn" onclick="triggerMacro('F8')"><span>F8</span> AGN</button>
+  <button class="macro-btn" onclick="triggerMacro('F1')"><span>F1</span> <em id="lblF1" style="font-style:normal;">CQ</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F2')"><span>F2</span> <em id="lblF2" style="font-style:normal;">EXCH</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F3')"><span>F3</span> <em id="lblF3" style="font-style:normal;">TU (LOG)</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F4')"><span>F4</span> <em id="lblF4" style="font-style:normal;">MY CALL</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F5')"><span>F5</span> <em id="lblF5" style="font-style:normal;">HIS CALL</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F6')"><span>F6</span> <em id="lblF6" style="font-style:normal;">NR?</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F7')"><span>F7</span> <em id="lblF7" style="font-style:normal;">?</em></button>
+  <button class="macro-btn" onclick="triggerMacro('F8')"><span>F8</span> <em id="lblF8" style="font-style:normal;">AGN</em></button>
 </div>
 
 <!-- MAIN 3-COLUMN SO2R WORKSPACE -->
@@ -463,7 +463,7 @@
 
     <div class="entry-grid">
       <div class="entry-field">
-        <label for="callInput_left">1. Call DX (Invio / F4)</label>
+        <label for="callInput_left">1. Call DX (Invio / F1 / F4)</label>
         <input id="callInput_left" placeholder="es. VP2E" autocomplete="off" onfocus="setActiveRadio('left')" onkeydown="handleEntryKey(event, 'left', 'call')">
       </div>
       <div class="entry-field">
@@ -556,7 +556,7 @@
 </div>
 
 <div class="hint-bar">
-  Scorciatoie: <b>Alt + ←</b> Focus Radio 1 | <b>Alt + →</b> Focus Radio 2 | <b>F1–F8</b> Macro CW sulla radio attiva | <b>Invio / Tab</b> Avanza e trasmetti
+  Scorciatoie: <b>Alt + ←</b> Focus Radio 1 (S&amp;P) | <b>Alt + →</b> Focus Radio 2 (RUN) | <b>F1–F8</b> Macro CW contestuali alla casella attiva | <b>Invio / Tab</b> Avanza e trasmetti
 </div>
 
 <!-- LOGBOOK -->
@@ -649,8 +649,8 @@
     powerOn: false,
     audioCtx: null,
     merger: null,
-    channelsSwapped: false, // false: R1->SX, R2->DX | true: R1->DX, R2->SX
-    activeRadio: 'right',   // Radio attualmente selezionata per i tasti F1-F8
+    channelsSwapped: false,
+    activeRadio: 'right',
     transmitting: null,
     timeRemaining: 600,
     timerId: null,
@@ -690,12 +690,21 @@
     state.activeRadio = side;
     document.getElementById('card_left').classList.toggle('focused-radio', side === 'left');
     document.getElementById('card_right').classList.toggle('focused-radio', side === 'right');
+
     const badge = document.getElementById('macroTargetBadge');
+    const isSp = (side === 'left');
     if (badge) {
-      badge.textContent = side === 'left' ? 'TX ATTIVA: RADIO 1 (S&P)' : 'TX ATTIVA: RADIO 2 (RUN)';
-      badge.style.borderColor = side === 'left' ? 'var(--sx)' : 'var(--dx)';
-      badge.style.color = side === 'left' ? 'var(--sx)' : '#c5aeff';
+      badge.textContent = isSp ? 'TX ATTIVA: RADIO 1 (S&P)' : 'TX ATTIVA: RADIO 2 (RUN)';
+      badge.style.borderColor = isSp ? 'var(--sx)' : 'var(--dx)';
+      badge.style.color = isSp ? 'var(--sx)' : '#c5aeff';
     }
+
+    const f1 = document.getElementById('lblF1');
+    const f2 = document.getElementById('lblF2');
+    const f3 = document.getElementById('lblF3');
+    if (f1) f1.textContent = isSp ? 'CALL DX' : 'CQ';
+    if (f2) f2.textContent = isSp ? '5NN NR (LOG)' : 'EXCH';
+    if (f3) f3.textContent = isSp ? 'TU' : 'TU (LOG)';
   };
 
   function applyStereoMatrix() {
@@ -748,57 +757,111 @@
   };
 
   /* =========================================================
-     TASTI FUNZIONE STILE MORSE RUNNER (F1 - F8)
+     TASTI FUNZIONE STILE MORSE RUNNER (F1 - F8) CONTESTUALI
      ========================================================= */
   window.triggerMacro = function(key) {
     if (!state.powerOn || state.transmitting !== null) return;
-    const side = state.activeRadio;
+
+    const activeEl = document.activeElement;
+    let side = state.activeRadio;
+    if (activeEl && activeEl.id) {
+      if (activeEl.id.endsWith('_left')) side = 'left';
+      else if (activeEl.id.endsWith('_right')) side = 'right';
+    }
+    setActiveRadio(side);
+
+    const radio = state.radios[side];
     const myCall = getMyCall();
     const mySer = String(state.mySerial).padStart(3, '0');
     const callIn = document.getElementById(`callInput_${side}`);
     const hisCall = callIn ? callIn.value.trim().toUpperCase() : '';
 
+    // ===== MODALITÀ S&P (RADIO 1 - SINISTRA) =====
+    if (side === 'left') {
+      switch (key) {
+        case 'F1':
+        case 'F4':
+          if (radio.step !== 'CALL_MATCHED') {
+            callOrSubmit('left');
+          } else {
+            setStatus('left', `TX (${key}): ${myCall}`);
+            transmitSidetone('left', myCall);
+          }
+          break;
+        case 'F2':
+          if (radio.step === 'CALL_MATCHED') {
+            callOrSubmit('left');
+          } else {
+            setStatus('left', `TX (F2): 5NN ${mySer}`);
+            transmitSidetone('left', `5NN ${mySer}`);
+          }
+          break;
+        case 'F3':
+          setStatus('left', 'TX (F3): TU');
+          transmitSidetone('left', 'TU');
+          break;
+        case 'F5':
+          if (!hisCall) { setStatus('left', 'F5: Inserisci prima un nominativo DX.'); return; }
+          setStatus('left', `TX (F5): ${hisCall}`);
+          transmitSidetone('left', hisCall);
+          break;
+        case 'F6':
+          setStatus('left', 'TX (F6): NR?');
+          transmitSidetone('left', 'NR?', () => repeatStationExchange('left'));
+          break;
+        case 'F7':
+          setStatus('left', 'TX (F7): ?');
+          transmitSidetone('left', '?', () => repeatStationExchange('left'));
+          break;
+        case 'F8':
+          setStatus('left', 'TX (F8): AGN');
+          transmitSidetone('left', 'AGN', () => repeatStationExchange('left'));
+          break;
+      }
+      return;
+    }
+
+    // ===== MODALITÀ RUN (RADIO 2 - DESTRA) =====
     switch (key) {
       case 'F1':
-        if (side === 'right') {
-          triggerRunCq();
-        } else {
-          setStatus('left', `TX (F1): CQ TEST ${myCall}`);
-          transmitSidetone('left', `CQ TEST ${myCall} ${myCall} TEST`);
-        }
+        triggerRunCq();
         break;
       case 'F2':
-        setStatus(side, `TX (F2): 5NN ${mySer}`);
-        transmitSidetone(side, `5NN ${mySer}`);
-        break;
-      case 'F3':
-        setStatus(side, `TX (F3): TU ${myCall}`);
-        transmitSidetone(side, `TU ${myCall}`);
-        break;
-      case 'F4':
-        if (side === 'left') {
-          callOrSubmit('left'); // Chiama il DX in S&P
+        if (hisCall && radio.step !== 'CALL_MATCHED') {
+          callOrSubmit('right');
         } else {
-          setStatus('right', `TX (F4): ${myCall}`);
-          transmitSidetone('right', myCall);
+          setStatus('right', `TX (F2): 5NN ${mySer}`);
+          transmitSidetone('right', `5NN ${mySer}`);
         }
         break;
+      case 'F3':
+        if (radio.step === 'CALL_MATCHED') {
+          callOrSubmit('right');
+        } else {
+          setStatus('right', `TX (F3): TU ${myCall}`);
+          transmitSidetone('right', `TU ${myCall}`);
+        }
+        break;
+      case 'F4':
+        setStatus('right', `TX (F4): ${myCall}`);
+        transmitSidetone('right', myCall);
+        break;
       case 'F5':
-        if (!hisCall) { setStatus(side, 'F5: Inserisci prima un nominativo.'); return; }
-        setStatus(side, `TX (F5): ${hisCall}`);
-        transmitSidetone(side, hisCall);
+        if (!hisCall) { setStatus('right', 'F5: Inserisci prima un nominativo.'); return; }
+        setStatus('right', `TX (F5): ${hisCall}`);
+        transmitSidetone('right', hisCall);
         break;
       case 'F6':
-        setStatus(side, 'TX (F6): NR?');
-        transmitSidetone(side, 'NR?', () => repeatStationExchange(side));
+        setStatus('right', 'TX (F6): NR?');
+        transmitSidetone('right', 'NR?', () => repeatStationExchange('right'));
         break;
       case 'F7':
-        setStatus(side, 'TX (F7): ?');
-        transmitSidetone(side, '?', () => repeatStationExchange(side));
+        setStatus('right', 'TX (F7): ?');
+        transmitSidetone('right', '?', () => repeatStationExchange('right'));
         break;
       case 'F8':
-        setStatus(side, 'TX (F8): AGN');
-        transmitSidetone(side, 'AGN', () => repeatStationExchange(side));
+        setStatus('right', 'TX (F8): AGN');
+        transmitSidetone('right', 'AGN', () => repeatStationExchange('right'));
         break;
     }
   };
@@ -807,6 +870,7 @@
     const r = state.radios[side];
     if (!state.powerOn || !r.activeStation) return;
     const st = r.activeStation;
+    if (st.retryTimer) { clearTimeout(st.retryTimer); st.retryTimer = null; }
     st.isPlaying = false;
     setTimeout(() => {
       if (!state.powerOn) return;
@@ -853,8 +917,8 @@
       r.busGain.connect(r.toLeftGain);
       r.busGain.connect(r.toRightGain);
 
-      r.toLeftGain.connect(state.merger, 0, 0);  // Canale 0 = SX
-      r.toRightGain.connect(state.merger, 0, 1); // Canale 1 = DX
+      r.toLeftGain.connect(state.merger, 0, 0);
+      r.toRightGain.connect(state.merger, 0, 1);
 
       const bufSize = state.audioCtx.sampleRate * 2;
       const buf = state.audioCtx.createBuffer(1, bufSize, state.audioCtx.sampleRate);
@@ -1015,6 +1079,7 @@
         qsbSec: 4 + Math.random() * 4,
         playToken: 0,
         isPlaying: false,
+        retryTimer: null,
         completed: false
       });
     });
@@ -1063,7 +1128,7 @@
     if (callIn) { callIn.value = st.callsign; callIn.focus(); }
     if (nrIn) nrIn.value = '';
 
-    setStatus('left', `Sintonizzato su ${st.callsign} (${st.country}) — Ascolta CQ e chiama (F4 o Invio)!`);
+    setStatus('left', `Sintonizzato su ${st.callsign} (${st.country}) — Ascolta CQ e chiama (F1 / F4 / Invio)!`);
   }
 
   function runSpStationCycle(st) {
@@ -1075,7 +1140,11 @@
 
     if (left.step === 'CALL_MATCHED' && left.activeStation === st) {
       playMorseOnSide('left', `${myCall} ${st.rst} ${st.serialNum}`, 0, 0.16, () => {
-        st.isPlaying = false;
+        // Pausa di 5 secondi prima di ripetere il rapporto, per darti tempo di rispondere
+        st.retryTimer = setTimeout(() => {
+          st.retryTimer = null;
+          st.isPlaying = false;
+        }, 5000);
       }, st);
       return;
     }
@@ -1150,6 +1219,7 @@
           playToken: 0,
           isPlaying: false,
           isPartial: false,
+          retryTimer: null,
           completed: false
         });
       }
@@ -1285,7 +1355,7 @@
         if (Math.random() <= winChance) {
           radio.activeStation = target;
           radio.step = 'CALL_MATCHED';
-          setStatus('left', `🎯 ${target.callsign} TI HA RISPOSTO! Copia il NR e premi Invio.`);
+          setStatus('left', `🎯 ${target.callsign} TI HA RISPOSTO! Copia il NR e premi Invio o F2.`);
           nrIn.focus();
           setTimeout(() => runSpStationCycle(target), 350);
         } else {
@@ -1308,7 +1378,7 @@
         if (exact && best) {
           radio.activeStation = best;
           radio.step = 'CALL_MATCHED';
-          setStatus('right', `Confermato ${best.callsign} — Copia NR e premi Invio.`);
+          setStatus('right', `Confermato ${best.callsign} — Copia NR e premi Invio o F3.`);
           nrIn.focus();
           setTimeout(() => playRunCaller(best), 300);
         } else if (partial && best) {
