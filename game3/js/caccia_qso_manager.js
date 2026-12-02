@@ -1,20 +1,21 @@
-// js/caccia_qso_manager.js - Simulatore Radio HF 40m & Contest "Caccia QSO" (S&P, RUN, SO2R Stereo)
+// js/caccia_qso_manager.js - Simulatore Radio HF 40m & Contest "Caccia QSO" (S&P, RUN, SO2R Stereo Hard-Split)
 
 (function() {
     'use strict';
 
-    function createRadioState(id, defaultMode, defaultPan, defaultFreqHz) {
+    function createRadioState(id, defaultMode, defaultFreqHz) {
         return {
             id: id,
             active: id === 'left',
             mode: defaultMode,       // 'search_pounce' | 'run'
-            pan: defaultPan,         // -1.0 (sinistra), 0 (centro), +1.0 (destra)
             vfoFreqHz: defaultFreqHz,
             vfoKnobAngle: 0,
             stations: [],
             currentQsoStep: 'IDLE',  // IDLE, LISTENING, CALL_MATCHED, COMPLETED
             activeStation: null,
-            pannerNode: null,
+            busGain: null,           // Bus audio dedicato del singolo ricevitore
+            toLeftGain: null,        // Routing verso orecchio SX (Canale 0)
+            toRightGain: null,       // Routing verso orecchio DX (Canale 1)
             noiseNode: null,
             noiseFilter: null,
             noiseGain: null
@@ -25,22 +26,47 @@
     window.cacciaQsoState = {
         radioOn: false,
         subMode: 'search_pounce', // 'search_pounce' | 'run' | 'so2r'
-        sessionDurationSec: 600,  // Predefinito: 10 minuti
+        sessionDurationSec: 600,
         timeRemainingSec: 600,
         qsoCompletedCount: 0,
         totalPoints: 0,
         logbook: [],
         timerInterval: null,
         audioCtx: null,
+        mergerNode: null,         // ChannelMergerNode(2) per separazione L/R fisica
         isVfoDragging: false,
         vfoLastTouchAngle: 0,
         transmittingRadio: null,  // null | 'left' | 'right' (Interlock TX)
         mySerialNum: 1,
         radios: {
-            left: createRadioState('left', 'search_pounce', 0, 7034000),
-            right: createRadioState('right', 'run', 1.0, 7015000)
+            left: createRadioState('left', 'search_pounce', 7034000),
+            right: createRadioState('right', 'run', 7015000)
         }
     };
+
+    /**
+     * AGGIORNA LA MATRICE STEREO (L/R) IN TEMPO REALE
+     * - In SO2R: SX (S&P) -> solo canale 0 | DX (RUN) -> solo canale 1
+     * - In S&P o RUN singolo: radio principale -> entrambi i canali (centro)
+     */
+    function applyAudioRouting() {
+        const state = window.cacciaQsoState;
+        if (!state.audioCtx) return;
+
+        const now = state.audioCtx.currentTime;
+        const left = state.radios.left;
+        const right = state.radios.right;
+        const isSo2r = (state.subMode === 'so2r');
+
+        if (left.toLeftGain && left.toRightGain) {
+            left.toLeftGain.gain.setValueAtTime(1.0, now);
+            left.toRightGain.gain.setValueAtTime(isSo2r ? 0.0 : 1.0, now);
+        }
+        if (right.toLeftGain && right.toRightGain) {
+            right.toLeftGain.gain.setValueAtTime(0.0, now);
+            right.toRightGain.gain.setValueAtTime(isSo2r ? 1.0 : 0.0, now);
+        }
+    }
 
     /**
      * HELPER DOM: Recupera gli elementi input/display corretti in base a modalità e lato ('left' | 'right')
@@ -84,7 +110,7 @@
     }
 
     /**
-     * RECUPERO E AGGIORNAMENTO VELOCITÀ WPM DINAMICA (10 - 50 WPM)
+     * RECUPERO E AGGIORNAMENTO VELOCITÀ WPM DINAMICA (10 - 60 WPM)
      */
     window.getCacciaQsoWpm = function() {
         const inputEl = document.getElementById('cacciaQsoWpmInput');
@@ -95,7 +121,7 @@
         const inputEl = document.getElementById('cacciaQsoWpmInput');
         if (!inputEl) return;
         const current = parseInt(inputEl.value, 10) || 20;
-        inputEl.value = Math.max(10, Math.min(50, current + delta));
+        inputEl.value = Math.max(10, Math.min(60, current + delta));
         window.updateCacciaQsoWpmSpeed();
     };
 
@@ -162,7 +188,6 @@
         state.radios.right.vfoFreqHz = 7015000;
         state.radios.right.vfoKnobAngle = 0;
 
-        // Pulizia campi input (singolo + SO2R)
         ['', '_left', '_right'].forEach(sfx => {
             const c = document.getElementById(`cacciaQsoCallInput${sfx}`);
             const r = document.getElementById(`cacciaQsoRstInput${sfx}`);
@@ -179,7 +204,6 @@
         window.updateCacciaQsoTimerDisplay();
         window.initCacciaQsoUI();
 
-        // La radio parte spenta all'ingresso
         window.toggleCacciaQsoPower(false);
     };
 
@@ -228,14 +252,12 @@
         resetBtnStyle(btnSO2R);
 
         if (newSubMode === 'so2r') {
-            // DOPPIO RICEVITORE STEREO: Sinistra = S&P (-1), Destra = RUN (+1)
+            // DOPPIO RICEVITORE STEREO: SX = S&P (Canale 0) | DX = RUN (Canale 1)
             left.active = true;
             left.mode = 'search_pounce';
-            left.pan = -1.0;
 
             right.active = true;
             right.mode = 'run';
-            right.pan = 1.0;
             right.stations = [];
 
             window.generateCacciaQsoStations('left');
@@ -248,7 +270,6 @@
             // SINGOLO RICEVITORE RUN (Centro)
             left.active = true;
             left.mode = 'run';
-            left.pan = 0;
             left.stations = [];
 
             right.active = false;
@@ -262,7 +283,6 @@
             // SINGOLO RICEVITORE S&P (Centro)
             left.active = true;
             left.mode = 'search_pounce';
-            left.pan = 0;
 
             right.active = false;
             right.stations = [];
@@ -275,16 +295,12 @@
             activateBtnStyle(btnSP, '#4caf50');
         }
 
-        // Aggiorna panner audio se già attivi
-        ['left', 'right'].forEach(side => {
-            const r = state.radios[side];
-            if (r.pannerNode && state.audioCtx) {
-                r.pannerNode.pan.setValueAtTime(r.pan, state.audioCtx.currentTime);
-            }
-            if (!r.active && r.noiseGain && state.audioCtx) {
-                r.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
-            }
-        });
+        // Aggiorna la matrice stereo L/R
+        applyAudioRouting();
+
+        if (!right.active && right.noiseGain && state.audioCtx) {
+            right.noiseGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+        }
 
         window.updateCacciaQsoFreqDisplay('left');
         if (newSubMode === 'so2r') window.updateCacciaQsoFreqDisplay('right');
@@ -386,12 +402,17 @@
                 : `IU2XYZ_${i}`;
             callsign = callsign.split('/')[0];
 
-            let freqHz = Math.floor(7002000 + Math.random() * 196000);
-
-            if (i > 0 && Math.random() < 0.30) {
-                const partnerFreq = newStations[Math.floor(Math.random() * newStations.length)].freqHz;
-                const offset = (Math.random() < 0.5 ? 1 : -1) * Math.floor(110 + Math.random() * 180);
-                freqHz = partnerFreq + offset;
+            // La prima stazione viene piazzata vicino al VFO corrente così si sente subito un CQ a sinistra!
+            let freqHz;
+            if (i === 0) {
+                freqHz = radio.vfoFreqHz + Math.floor(-50 + Math.random() * 100);
+            } else {
+                freqHz = Math.floor(7002000 + Math.random() * 196000);
+                if (Math.random() < 0.30) {
+                    const partnerFreq = newStations[Math.floor(Math.random() * newStations.length)].freqHz;
+                    const offset = (Math.random() < 0.5 ? 1 : -1) * Math.floor(110 + Math.random() * 180);
+                    freqHz = partnerFreq + offset;
+                }
             }
 
             const rstReports = ['5NN', '58N', '57N', '55N', '5NN', '5NN', '47N'];
@@ -401,7 +422,7 @@
                 freqHz: freqHz,
                 wpm: userWpm,
                 toneHz: Math.floor(550 + Math.random() * 250),
-                sMeterBase: Math.floor(3 + Math.random() * 7),
+                sMeterBase: Math.floor(4 + Math.random() * 6),
                 qsbSpeedSec: parseFloat((3 + Math.random() * 5).toFixed(1)),
                 rst: rstReports[Math.floor(Math.random() * rstReports.length)],
                 serialNum: String(Math.floor(1 + Math.random() * 85)).padStart(3, '0'),
@@ -458,7 +479,7 @@
     };
 
     /**
-     * AUDIO ENGINE STEREO - DUE BUS INDIPENDENTI (SINISTRA / DESTRA)
+     * AUDIO ENGINE STEREO HARD-SPLIT - CHANNEL MERGER (0 = SX, 1 = DX)
      */
     window.initCacciaQsoAudioEngine = function() {
         const state = window.cacciaQsoState;
@@ -469,15 +490,38 @@
             state.audioCtx.resume();
         }
 
+        // Forza output stereo a 2 canali se supportato dal dispositivo
+        try {
+            if (state.audioCtx.destination.maxChannelCount >= 2) {
+                state.audioCtx.destination.channelCount = 2;
+                state.audioCtx.destination.channelCountMode = 'explicit';
+            }
+        } catch (e) {}
+
+        if (!state.mergerNode) {
+            state.mergerNode = state.audioCtx.createChannelMerger(2);
+            state.mergerNode.connect(state.audioCtx.destination);
+        }
+
         ['left', 'right'].forEach(side => {
             const radio = state.radios[side];
             if (radio.noiseNode) return;
 
             try {
-                // Panner stereo dedicato al canale
-                radio.pannerNode = state.audioCtx.createStereoPanner();
-                radio.pannerNode.pan.value = radio.pan;
-                radio.pannerNode.connect(state.audioCtx.destination);
+                // Bus mono dedicato a questo ricevitore -> matrice verso canale 0 (SX) e canale 1 (DX)
+                radio.busGain = state.audioCtx.createGain();
+                radio.busGain.channelCount = 1;
+                radio.busGain.channelCountMode = 'explicit';
+                radio.busGain.gain.value = 1.0;
+
+                radio.toLeftGain = state.audioCtx.createGain();
+                radio.toRightGain = state.audioCtx.createGain();
+
+                radio.busGain.connect(radio.toLeftGain);
+                radio.busGain.connect(radio.toRightGain);
+
+                radio.toLeftGain.connect(state.mergerNode, 0, 0);  // Ingresso 0 = Orecchio SINISTRO
+                radio.toRightGain.connect(state.mergerNode, 0, 1); // Ingresso 1 = Orecchio DESTRO
 
                 // Rumore di fondo QRN indipendente
                 const bufferSize = state.audioCtx.sampleRate * 2;
@@ -497,17 +541,19 @@
                 radio.noiseFilter.Q.value = 2.8;
 
                 radio.noiseGain = state.audioCtx.createGain();
-                radio.noiseGain.gain.value = radio.active ? 0.06 : 0;
+                radio.noiseGain.gain.value = radio.active ? 0.05 : 0;
 
                 radio.noiseNode.connect(radio.noiseFilter);
                 radio.noiseFilter.connect(radio.noiseGain);
-                radio.noiseGain.connect(radio.pannerNode);
+                radio.noiseGain.connect(radio.busGain);
 
                 radio.noiseNode.start();
             } catch (e) {
                 console.warn(`Caccia QSO (${side}): Audio Engine Init Error:`, e);
             }
         });
+
+        applyAudioRouting();
     };
 
     window.stopCacciaQsoAudioEngine = function() {
@@ -518,9 +564,18 @@
                 try { radio.noiseNode.stop(); } catch(e){}
                 radio.noiseNode = null;
             }
-            radio.pannerNode = null;
+            if (radio.busGain) {
+                try { radio.busGain.disconnect(); } catch(e){}
+                radio.busGain = null;
+            }
+            radio.toLeftGain = null;
+            radio.toRightGain = null;
             radio.noiseGain = null;
         });
+        if (state.mergerNode) {
+            try { state.mergerNode.disconnect(); } catch(e){}
+            state.mergerNode = null;
+        }
         window.clearCacciaQsoStationAudio();
     };
 
@@ -569,7 +624,7 @@
                 }
 
                 const phaseOffset = side === 'left' ? 0 : 1.7;
-                const qrnFluctuation = 0.045 + 0.05 * Math.sin(timeSec * 0.3 + phaseOffset) + 0.025 * Math.random();
+                const qrnFluctuation = 0.04 + 0.045 * Math.sin(timeSec * 0.3 + phaseOffset) + 0.02 * Math.random();
                 if (radio.noiseGain) {
                     try { radio.noiseGain.gain.setValueAtTime(qrnFluctuation, state.audioCtx.currentTime); } catch(e){}
                 }
@@ -634,12 +689,12 @@
     };
 
     /**
-     * SINTESI SUONO MORSE STAZIONE (ROUTED SUL PANNER DEL LATO SPECIFICO)
+     * SINTESI SUONO MORSE STAZIONE (ROUTED SUL BUS DEL LATO SPECIFICO)
      */
     window.playCacciaQsoStationMorse = function(side, station, initialFreqDiffHz, initialVolume) {
         const state = window.cacciaQsoState;
         const radio = state.radios[side];
-        if (!state.radioOn || !state.audioCtx || !radio.active || !radio.pannerNode || station.isPlayingMorse || state.transmittingRadio === side) return;
+        if (!state.radioOn || !state.audioCtx || !radio.active || !radio.busGain || station.isPlayingMorse || state.transmittingRadio === side) return;
 
         station.isPlayingMorse = true;
         station.playToken = (station.playToken || 0) + 1;
@@ -692,7 +747,7 @@
                 const durMs = (symbol === '-') ? (unitSec * 3 * 1000) : (unitSec * 1000);
 
                 setTimeout(() => {
-                    if (currentToken !== station.playToken || !state.radioOn || !state.audioCtx || !radio.active || !radio.pannerNode || state.transmittingRadio === side) return;
+                    if (currentToken !== station.playToken || !state.radioOn || !state.audioCtx || !radio.active || !radio.busGain || state.transmittingRadio === side) return;
 
                     const realTimeFreqDiff = Math.abs(station.freqHz - radio.vfoFreqHz);
                     let realTimeProximity = 0;
@@ -729,7 +784,7 @@
                         gain.gain.linearRampToValueAtTime(0.001, end);
 
                         osc.connect(gain);
-                        gain.connect(radio.pannerNode);
+                        gain.connect(radio.busGain); // Isolato sul bus del lato (SX=0, DX=1)
 
                         osc.start(start);
                         osc.stop(end);
@@ -756,7 +811,7 @@
     };
 
     /**
-     * SINTESI MORSE TRASMISSIONE LOCALE OPERATORE (SIDETONE SUL LATO SPECIFICO)
+     * SINTESI MORSE TRASMISSIONE LOCALE OPERATORE (SIDETONE SUL BUS DEL LATO SPECIFICO)
      */
     window.playCacciaQsoUserSidetone = function(side, text, onCompleteCallback) {
         const state = window.cacciaQsoState;
@@ -765,7 +820,7 @@
 
         state.transmittingRadio = side;
 
-        if (!state.radioOn || !state.audioCtx || !radio.pannerNode) {
+        if (!state.radioOn || !state.audioCtx || !radio.busGain) {
             state.transmittingRadio = null;
             if (onCompleteCallback) onCompleteCallback();
             return;
@@ -795,7 +850,7 @@
                 const durMs = (symbol === '-') ? (unitSec * 3 * 1000) : (unitSec * 1000);
 
                 setTimeout(() => {
-                    if (state.radioOn && state.audioCtx && radio.pannerNode) {
+                    if (state.radioOn && state.audioCtx && radio.busGain) {
                         try {
                             const osc = state.audioCtx.createOscillator();
                             const gain = state.audioCtx.createGain();
@@ -814,7 +869,7 @@
                             gain.gain.linearRampToValueAtTime(0.001, end);
 
                             osc.connect(gain);
-                            gain.connect(radio.pannerNode);
+                            gain.connect(radio.busGain); // Sidetone solo nell'orecchio della radio in TX
 
                             osc.start(start);
                             osc.stop(end);
