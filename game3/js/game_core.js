@@ -1262,7 +1262,12 @@ window.playNextWord = function() {
         if (wordIndex >= requestedWordCount || (gameWords && wordIndex >= gameWords.length)) return window.finishGame();
     }
 
-    if (window.currentMode === 'callsign') currentTone = Math.floor(Math.random() * (700 - 400 + 1)) + 400;
+    if (window.currentMode === 'callsign') {
+        currentTone = Math.floor(Math.random() * (700 - 400 + 1)) + 400;
+    } else if (typeof window.getUserPreferredTone === 'function') {
+        currentTone = window.getUserPreferredTone();
+        window.currentTone = currentTone;
+    }
     inputActive = true;
     usedReplay = false;
 
@@ -1564,11 +1569,20 @@ window.finishGame = async function() {
 
                 localStorage.setItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`, 'true');
 
+                const finalPeakWpm = Math.max(
+                    Number(window.peakWpm) || 0,
+                    Number(window.currentWpm) || 0,
+                    Number(peakWpm) || 0,
+                    Number(currentWpm) || 0,
+                    Number(settings.wpm) || 20
+                );
+
                 db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).set({
                     played: true,
                     completed: true,
                     score: window.totalScore,
-                    wpm: window.peakWpm,
+                    wpm: finalPeakWpm,
+                    peakWpm: finalPeakWpm,
                     ts: Date.now()
                 }).catch(() => {});
 
@@ -1579,7 +1593,8 @@ window.finishGame = async function() {
                     name: window.myName,
                     username: window.myPrivacy ? "" : safeTgUsername,
                     score: window.totalScore,
-                    wpm: window.peakWpm,
+                    wpm: finalPeakWpm,
+                    peakWpm: finalPeakWpm,
                     realQsos: todayRealQsos,
                     date: todayStr,
                     ts: Date.now()

@@ -207,6 +207,14 @@ const STORAGE_PREF_WORD_LEN = "cwgame_pref_word_len";
 const STORAGE_PREF_TONE = "cwgame_pref_tone";
 const STORAGE_PREF_CHAR_SPACE = "cwgame_pref_char_space";
 const STORAGE_PREF_WORD_SPACE = "cwgame_pref_word_space";
+
+window.getUserPreferredTone = function() {
+    const saved = localStorage.getItem(STORAGE_PREF_TONE) || localStorage.getItem('cwgame_pref_tone');
+    if (saved) return parseInt(saved) || 600;
+    const inputTone = parseInt(document.getElementById('toneInput')?.value);
+    if (inputTone) return inputTone;
+    return parseInt(window.currentTone) || 600;
+};
 const STORAGE_PREF_FIXED = "cwgame_pref_fixed";
 const STORAGE_PREF_EASY = "cwgame_pref_easy";
 const STORAGE_PREF_SPECTATE = "cwgame_pref_spectate";
@@ -2718,8 +2726,8 @@ window.saveAdminCustomContestSettings = function() {
     const allUsersEnabled = !!document.getElementById('adminCustomContestEnableCheckbox')?.checked;
     const title = document.getElementById('adminCustomContestTitle')?.value.trim() || "🏆 SFIDA SPECIALE FLASH";
     const dateVal = document.getElementById('adminCustomContestDate')?.value.trim() || ((typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0]);
-    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "15:00";
-    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "18:00";
+    const startTime = document.getElementById('adminCustomContestStart')?.value.trim() || "00:00";
+    const endTime = document.getElementById('adminCustomContestEnd')?.value.trim() || "23:59";
     const mode = document.getElementById('adminCustomContestMode')?.value || "standard";
     const wpm = parseInt(document.getElementById('adminCustomContestWpm')?.value) || 20;
     const words = parseInt(document.getElementById('adminCustomContestWords')?.value) || 20;
@@ -2727,6 +2735,8 @@ window.saveAdminCustomContestSettings = function() {
     const contestId = `contest_${dateVal.replace(/-/g,'')}_${startTime.replace(':','')}`;
 
     localStorage.removeItem(`cwgame_custom_contest_played_${dateVal}_${contestId}`);
+    sessionStorage.removeItem(`cwgame_custom_contest_dismissed_${contestId}`);
+    sessionStorage.removeItem('cwgame_custom_contest_dismissed_active');
 
     const settingsData = {
         allUsersEnabled: allUsersEnabled,
@@ -2742,19 +2752,32 @@ window.saveAdminCustomContestSettings = function() {
         updatedAt: Date.now()
     };
 
+    const dNow = new Date();
+    const nowH = String(dNow.getHours()).padStart(2, '0');
+    const nowM = String(dNow.getMinutes()).padStart(2, '0');
+    const nowStr = `${nowH}:${nowM}`;
+    const todayStr = (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
+
+    let timeWarning = "";
+    if (dateVal === todayStr && endTime.slice(0, 5) < nowStr) {
+        timeWarning = `\n\n⚠️ NOTA ORARIO: L'ora di fine impostata (${endTime}) risulta già passata rispetto all'orario attuale (${nowStr}). Se desideri che il banner sia visibile adesso, imposta un'ora di fine successiva (es. 23:59)!`;
+    } else if (dateVal !== todayStr) {
+        timeWarning = `\n\n📅 NOTA DATA: La data impostata è il ${dateVal}. Il banner apparirà automaticamente il giorno indicato dalle ore ${startTime}.`;
+    }
+
     Promise.all([
         db.ref('activity/custom_contest_settings').set(settingsData),
         db.ref(`activity/custom_contests_history/${contestId}`).set(settingsData),
         db.ref('appConfig/custom_contest_settings').set(settingsData).catch(() => {})
     ]).then(() => {
         if (typeof showToast === 'function') showToast("✅ Sfida Speciale salvata e pubblicata!");
-        alert("✅ Sfida Speciale Personalizzata salvata e pubblicata con successo!");
+        alert(`✅ Sfida Speciale Personalizzata salvata e pubblicata con successo!${timeWarning}`);
         window.renderAdminCustomContestList?.();
     }).catch(err => {
         console.warn("CustomContest Save Fallback:", err);
         db.ref('activity/custom_contest_settings').set(settingsData).then(() => {
             if (typeof showToast === 'function') showToast("✅ Sfida Speciale salvata!");
-            alert("✅ Sfida Speciale Personalizzata salvata con successo!");
+            alert(`✅ Sfida Speciale Personalizzata salvata con successo!${timeWarning}`);
             window.renderAdminCustomContestList?.();
         }).catch(e2 => {
             alert("Errore salvataggio: " + e2.message);
@@ -2948,7 +2971,9 @@ window.initCustomContestRealtimeListener = function() {
         const isBetaTester = (typeof window.isUserCwgBetaTester === 'function') ? await window.isUserCwgBetaTester() : window.isAdmin;
         const isUserAllowed = (settings.allUsersEnabled === true || settings.allUsersEnabled === undefined) || isBetaTester;
 
-        if (settings.enabled !== false && isUserAllowed && isToday && isTimeWindowActive && !alreadyPlayed && !isDismissed) {
+        const isVisibleForAdmin = window.isAdmin && isToday && isTimeWindowActive;
+
+        if (settings.enabled !== false && (isUserAllowed || isVisibleForAdmin) && isToday && isTimeWindowActive && (!alreadyPlayed || window.isAdmin) && (!isDismissed || window.isAdmin)) {
             banner.style.display = 'block';
             if (bannerTitle) bannerTitle.textContent = settings.title || "🏆 SFIDA SPECIALE ATTIVA!";
             const detailText = (settings.mode === 'chars') ? 'Ad oltranza (max 5 errori)' : `${settings.words || 20} Parole`;
@@ -3058,7 +3083,7 @@ window.startCustomContestSession = async function() {
 
     window.currentWpm = window.baseWpm = window.peakWpm = Number(settings.wpm) || 20;
     window.requestedWordCount = Number(settings.words) || 20;
-    window.currentTone = parseInt(localStorage.getItem('STORAGE_PREF_TONE')) || 600;
+    window.currentTone = (typeof window.getUserPreferredTone === 'function') ? window.getUserPreferredTone() : 600;
 
     gameWords = window.getCustomContestDeterministicWords(settings);
     window.gameWords = gameWords;
@@ -4127,7 +4152,7 @@ if (els.btnPlayDailyNow) {
         // USA ID UNIVOCO ANCHE PER LA SFIDA GIORNALIERA (Pre-carica fino a 100 parole giornaliere)
         roomCode = "DAILY_" + window.myId;
         gameWords = window.getDailyWords(100);
-        currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
+        window.currentTone = currentTone = (typeof window.getUserPreferredTone === 'function') ? window.getUserPreferredTone() : 600;
 
         const startDaily = () => {
             // SEGNIAMO IL TENTATIVO IMMEDIATAMENTE PER EVITARE REPLAY IN CASO DI ABBANDONO/RELOAD
@@ -4322,7 +4347,7 @@ window.resumeDailyChallengeSession = function(resumeData) {
 
     matchDetailsArray = resumeData.matchDetailsArray || [];
     window.matchDetailsArray = matchDetailsArray;
-    window.currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
+    window.currentTone = (typeof window.getUserPreferredTone === 'function') ? window.getUserPreferredTone() : 600;
 
     roomCode = "SOLO_DAILY_" + window.myId;
     window.roomCode = roomCode;
@@ -4656,7 +4681,7 @@ window.resumeTriDailySession = function(slotId, resumeData) {
 
     matchDetailsArray = resumeData.matchDetailsArray || [];
     window.matchDetailsArray = matchDetailsArray;
-    window.currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
+    window.currentTone = (typeof window.getUserPreferredTone === 'function') ? window.getUserPreferredTone() : 600;
 
     roomCode = "SOLO_TRI_" + slotId + "_" + window.myId;
     window.roomCode = roomCode;
@@ -4710,7 +4735,7 @@ window.startTriDailySession = function(slotId) {
         window.isSinglePlayer = true;
         window.currentWpm = window.baseWpm = window.peakWpm = inheritedWpm;
         window.requestedWordCount = slotInfo.wordCount || 10;
-        window.currentTone = parseInt(localStorage.getItem(STORAGE_PREF_TONE)) || 600;
+        window.currentTone = (typeof window.getUserPreferredTone === 'function') ? window.getUserPreferredTone() : 600;
 
         roomCode = "SOLO_TRI_" + window.myId;
         gameWords = window.getTriDailyWords(window.requestedWordCount);
