@@ -1719,13 +1719,24 @@ window.initAdminAnnouncementListener = function() {
             return;
         }
 
+        // SE L'ANNUNCIO E' DESTINATO AD UN SINGOLO UTENTE E NON MATCHIA IL MIO ID, IGNORALO!
+        if (data.targetUserId && window.myId && data.targetUserId !== window.myId) {
+            if (els.adminAnnouncementModal) els.adminAnnouncementModal.style.display = 'none';
+            return;
+        }
+
         const annId = data.id || "default";
         const lastSeen = localStorage.getItem(STORAGE_LAST_ANNOUNCEMENT_ID);
 
         // Se l'ID è diverso da quello salvato, mostriamo il popup
         if (annId !== lastSeen) {
             if (els.adminAnnouncementModal && els.adminAnnouncementText) {
-                if (els.adminAnnouncementTitle) els.adminAnnouncementTitle.textContent = data.title || "Comunicazione";
+                const isTargeted = !!data.targetUserId;
+                const headerTitle = isTargeted
+                    ? `💬 Comunicazione Personale: ${data.title || "Messaggio"}`
+                    : (data.title || "Comunicazione");
+
+                if (els.adminAnnouncementTitle) els.adminAnnouncementTitle.textContent = headerTitle;
 
                 // Protezione XSS: Usiamo textContent e aggiungiamo <br> manualmente
                 els.adminAnnouncementText.textContent = '';
@@ -1838,28 +1849,115 @@ window.setupBugSystem = function() {
         els.btnReadTutorRequests.onclick = () => window.loadAdminTutorRequests();
     }
 
-    // --- GESTIONE INVIO ANNUNCIO GLOBALE (ADMIN) ---
+    // --- GESTIONE INVIO ANNUNCIO / COMUNICAZIONE (ADMIN: GLOBALE O SINGOLO UTENTE) ---
+    window.selectedAdminAnnTargetUser = null;
+
+    window.initAdminAnnouncementsUserSearch = function() {
+        const input = document.getElementById('adminAnnTargetUserInput');
+        const suggBox = document.getElementById('adminAnnUserSuggestions');
+        const infoBox = document.getElementById('adminAnnTargetInfo');
+        if (!input || !suggBox) return;
+
+        input.oninput = (e) => {
+            const query = e.target.value.trim().toLowerCase();
+            if (query.length < 1) {
+                suggBox.style.display = 'none';
+                return;
+            }
+
+            if (!db) return;
+
+            db.ref('users').once('value', snap => {
+                if (!snap.exists()) {
+                    suggBox.style.display = 'none';
+                    return;
+                }
+
+                const matches = [];
+                snap.forEach(c => {
+                    const u = c.val() || {};
+                    const uid = c.key;
+                    const alias = (u.alias || u.name || u.activity_call || "Telegrafista").trim();
+                    const call = (u.activity_call || "").trim();
+                    const searchStr = `${alias} ${call} ${uid}`.toLowerCase();
+
+                    if (searchStr.includes(query)) {
+                        matches.push({ id: uid, name: alias, call: call });
+                    }
+                });
+
+                suggBox.innerHTML = '';
+                if (matches.length === 0) {
+                    suggBox.style.display = 'none';
+                    return;
+                }
+
+                matches.slice(0, 10).forEach(m => {
+                    const div = document.createElement('div');
+                    div.style.cssText = "padding:6px; cursor:pointer; font-size:0.85em; border-bottom:1px solid rgba(255,255,255,0.05); color:#00ffcc;";
+                    div.textContent = `👤 ${m.name} ${m.call ? '('+m.call+')' : ''} [${m.id.slice(-6)}]`;
+                    div.onclick = () => {
+                        window.selectedAdminAnnTargetUser = m;
+                        input.value = m.name;
+                        suggBox.style.display = 'none';
+                        if (infoBox) {
+                            infoBox.style.display = 'flex';
+                            infoBox.style.justifyContent = 'space-between';
+                            infoBox.style.alignItems = 'center';
+                            infoBox.innerHTML = `<span>🎯 Destinato SOLO a: <b>${m.name}</b></span> <button type="button" onclick="window.clearAdminAnnTargetUser()" style="background:none; border:none; color:#f44336; cursor:pointer; font-weight:bold;">❌ Tutti</button>`;
+                        }
+                    };
+                    suggBox.appendChild(div);
+                });
+
+                suggBox.style.display = 'block';
+            });
+        };
+    };
+
+    window.clearAdminAnnTargetUser = function() {
+        window.selectedAdminAnnTargetUser = null;
+        const input = document.getElementById('adminAnnTargetUserInput');
+        const infoBox = document.getElementById('adminAnnTargetInfo');
+        if (input) input.value = '';
+        if (infoBox) infoBox.style.display = 'none';
+    };
+
+    window.initAdminAnnouncementsUserSearch();
+
     if (els.btnAdminSendAnnouncement) {
         els.btnAdminSendAnnouncement.onclick = () => {
-            const title = els.adminAnnTitleInput?.value.trim() || "Comunicazione";
-            const text = els.adminAnnTextInput?.value.trim();
+            const title = document.getElementById('adminAnnTitleInput')?.value.trim() || "Comunicazione";
+            const text = document.getElementById('adminAnnTextInput')?.value.trim();
 
             if (!text || text.length < 5) return showToast("Testo annuncio troppo breve!");
 
-            if (confirm("Inviare questo annuncio a TUTTI gli utenti?")) {
-                const newId = "ann_" + Date.now(); // ID automatico basato sul tempo
-                db.ref('admin_announcement').set({
+            const targetUser = window.selectedAdminAnnTargetUser;
+            const targetId = targetUser ? targetUser.id : null;
+            const targetName = targetUser ? targetUser.name : "TUTTI GLI UTENTI";
+
+            const confirmMsg = targetId
+                ? `Inviare questo annuncio ESCLUSIVAMENTE a "${targetName}"?`
+                : `Inviare questo annuncio a TUTTI gli utenti?`;
+
+            if (confirm(confirmMsg)) {
+                const newId = "ann_" + Date.now();
+                const annData = {
                     active: true,
                     id: newId,
                     title: title,
                     text: text,
+                    targetUserId: targetId || null,
+                    targetUserName: targetName,
                     ts: firebase.database.ServerValue.TIMESTAMP
-                }).then(() => {
-                    // Segnamo l'annuncio come già letto per l'admin stesso, così non gli appare il pop-up
+                };
+
+                db.ref('admin_announcement').set(annData).then(() => {
                     localStorage.setItem(STORAGE_LAST_ANNOUNCEMENT_ID, newId);
-                    showToast("Annuncio pubblicato con successo! 🚀");
-                    if (els.adminAnnTitleInput) els.adminAnnTitleInput.value = "";
-                    if (els.adminAnnTextInput) els.adminAnnTextInput.value = "";
+                    showToast(targetId ? `Annuncio inviato a ${targetName}! 🚀` : "Annuncio pubblicato per tutti! 🚀");
+                    if (document.getElementById('adminAnnTitleInput')) document.getElementById('adminAnnTitleInput').value = "";
+                    if (document.getElementById('adminAnnTextInput')) document.getElementById('adminAnnTextInput').value = "";
+                    window.clearAdminAnnTargetUser?.();
                 }).catch(err => {
                     console.error("Admin: Error publishing announcement", err);
                     showToast("Errore durante la pubblicazione.");
