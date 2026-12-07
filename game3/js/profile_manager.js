@@ -309,10 +309,6 @@ window.renderActivityRankings = async function(period, key) {
             </li>`;
     }
 };
-                <small style="font-size:0.7em; opacity:0.7;">${err.message}</small>
-            </li>`;
-    });
-};
 
 // --- NUOVA GESTIONE PROFILO E STATISTICHE ANALITICHE ---
 
