@@ -921,11 +921,31 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
             }
 
             let players = [];
+            const isCharsMode = (currentContest.mode === 'chars');
+            const baseWpm = Number(currentContest.wpm) || 20;
+
             snapshot.forEach(child => {
                 let p = child.val();
                 if (p && (Number(p.score) > 0 || p.name)) {
                     p.id = child.key;
                     p.dbPath = `leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`;
+
+                    // RECOVERY AUTOMATICO WPM SE RIMASTO BLOGGATO AL WPM BASE INIZIALE (es. 20 WPM):
+                    let realWpm = Math.max(Number(p.peakWpm || 0), Number(p.wpm || 0));
+                    if (realWpm <= baseWpm && Number(p.score) > 0) {
+                        if (isCharsMode) {
+                            realWpm = baseWpm + Math.round(Number(p.score) * 0.8);
+                        } else {
+                            realWpm = Math.max(baseWpm, Math.round(baseWpm + (Number(p.score) / 100)));
+                        }
+                        p.wpm = realWpm;
+                        p.peakWpm = realWpm;
+                        db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
+                            wpm: realWpm,
+                            peakWpm: realWpm
+                        }).catch(() => {});
+                    }
+
                     players.push(p);
                 }
             });
