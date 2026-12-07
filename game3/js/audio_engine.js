@@ -173,6 +173,49 @@ window.playNotificationSound = function() {
     setTimeout(() => window.playBeep(1100, 0.1), 120);
 };
 
+window.parseTextWithProsigns = function(text) {
+    if (!text) return [];
+    const tokens = [];
+    const regex = /<([A-Z0-9]+)>/gi;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            const normalPart = text.slice(lastIndex, match.index);
+            for (let c of normalPart) {
+                tokens.push({ type: 'char', char: c });
+            }
+        }
+
+        const prosignStr = match[1].toUpperCase();
+        let combinedMorse = "";
+        for (let c of prosignStr) {
+            const seq = window.morseDict[c] || "";
+            combinedMorse += seq;
+        }
+
+        if (combinedMorse.length > 0) {
+            tokens.push({ type: 'prosign', raw: match[0], morseSeq: combinedMorse });
+        } else {
+            for (let c of match[0]) {
+                tokens.push({ type: 'char', char: c });
+            }
+        }
+
+        lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+        const remaining = text.slice(lastIndex);
+        for (let c of remaining) {
+            tokens.push({ type: 'char', char: c });
+        }
+    }
+
+    return tokens;
+};
+
 window.playMorseAudio = function(text, wpm, forcePlay = false) {
     return new Promise(resolve => {
         window.resumeAudioContext();
@@ -191,11 +234,13 @@ window.playMorseAudio = function(text, wpm, forcePlay = false) {
         // Rampa d'attacco/stacco dinamica basata sui WPM (max 4ms a bassa velocità, fino a 1ms a 200 WPM per evitare clipping)
         const rampTime = Math.min(0.004, charUnit * 0.25);
 
-        for (let char of text) {
-            if (currentToken !== window.morsePlayToken || (!forcePlay && !gameRunning && !isBrActive)) break;
-            const morseSeq = window.morseDict[char] || window.morseDict[char.toUpperCase()];
+        const tokens = window.parseTextWithProsigns(text);
 
-            if (morseSeq) {
+        for (let item of tokens) {
+            if (currentToken !== window.morsePlayToken || (!forcePlay && !gameRunning && !isBrActive)) break;
+
+            if (item.type === 'prosign') {
+                const morseSeq = item.morseSeq;
                 for (let i = 0; i < morseSeq.length; i++) {
                     if (currentToken !== window.morsePlayToken || (!forcePlay && !gameRunning && !isBrActive)) break;
                     let symbol = morseSeq[i];
@@ -225,10 +270,45 @@ window.playMorseAudio = function(text, wpm, forcePlay = false) {
                     if (i < morseSeq.length - 1) time += charUnit;
                 }
                 time += (3 * spaceUnit);
-            } else if (char === ' ') {
-                let totalWordSpace = (7 * spaceUnit) * wordMult;
-                let remainingSpace = totalWordSpace - (3 * spaceUnit);
-                time += Math.max(0, remainingSpace);
+            } else {
+                const char = item.char;
+                const morseSeq = window.morseDict[char] || window.morseDict[char.toUpperCase()];
+
+                if (morseSeq) {
+                    for (let i = 0; i < morseSeq.length; i++) {
+                        if (currentToken !== window.morsePlayToken || (!forcePlay && !gameRunning && !isBrActive)) break;
+                        let symbol = morseSeq[i];
+                        const duration = (symbol === '-') ? (3 * charUnit) : charUnit;
+
+                        const osc = window.audioCtx.createOscillator();
+                        const gain = window.audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = parseInt(window.currentTone) || 600;
+
+                        osc.connect(gain).connect(window.audioCtx.destination);
+
+                        gain.gain.setValueAtTime(0, time);
+                        gain.gain.linearRampToValueAtTime(0.5, time + rampTime);
+                        gain.gain.setValueAtTime(0.5, time + duration - rampTime);
+                        gain.gain.linearRampToValueAtTime(0, time + duration);
+
+                        osc.start(time);
+                        osc.stop(time + duration + 0.02);
+
+                        osc.onended = () => {
+                            try { osc.disconnect(); gain.disconnect(); } catch(e) {}
+                        };
+
+                        window.activeOscillators.push(osc);
+                        time += duration;
+                        if (i < morseSeq.length - 1) time += charUnit;
+                    }
+                    time += (3 * spaceUnit);
+                } else if (char === ' ') {
+                    let totalWordSpace = (7 * spaceUnit) * wordMult;
+                    let remainingSpace = totalWordSpace - (3 * spaceUnit);
+                    time += Math.max(0, remainingSpace);
+                }
             }
         }
 

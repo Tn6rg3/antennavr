@@ -140,23 +140,82 @@ window.switchActTab = function(period) {
     window.updateMedalGallery();
 };
 
-window.renderActivityRankings = function(period, key) {
+window.renderActivityRankings = async function(period, key) {
     if (!els.activityRankList) return;
     els.activityRankList.innerHTML = '<li style="justify-content:center; color:var(--hint-color);">Caricamento...</li>';
 
-    db.ref(`activity/${period}/${key}`).once('value').then(async snap => {
-        let rawUsers = [];
-        if (snap.exists()) {
-            snap.forEach(child => {
-                const u = child.val();
-                if (u && typeof u === 'object') {
-                    rawUsers.push({ id: child.key, ...u });
-                }
-            });
+    try {
+        const userMap = {};
+
+        if (period === 'monthly') {
+            // Per il mese (es. "2026-12"), aggregiamo tutti i giorni del mese da activity/daily
+            const snap = await db.ref('activity/daily').once('value');
+            if (snap.exists()) {
+                snap.forEach(daySnap => {
+                    const dStr = daySnap.key;
+                    if (dStr && dStr.startsWith(key)) {
+                        daySnap.forEach(uSnap => {
+                            const uid = uSnap.key;
+                            const uVal = uSnap.val() || {};
+                            if (!userMap[uid]) {
+                                userMap[uid] = { id: uid, name: uVal.name || "Telegrafista", games: 0, wins: 0, realQsos: 0 };
+                            }
+                            userMap[uid].games += Number(uVal.games) || 1;
+                            userMap[uid].wins += Number(uVal.wins) || 0;
+                            if (uVal.name && (!userMap[uid].name || userMap[uid].name === 'Telegrafista' || userMap[uid].name === 'Anonimo')) {
+                                userMap[uid].name = uVal.name;
+                            }
+                        });
+                    }
+                });
+            }
+        } else if (period === 'weekly') {
+            // Per la settimana (es. "2026-W49"), aggregiamo i nodi giornalieri appartenenti alla settimana
+            const snap = await db.ref('activity/daily').once('value');
+            if (snap.exists()) {
+                snap.forEach(daySnap => {
+                    const dStr = daySnap.key;
+                    if (dStr && dStr.length === 10) {
+                        const dObj = new Date(dStr);
+                        const dWeek = (typeof window.getWeekNumber === 'function') ? window.getWeekNumber(dObj) : '';
+                        if (dWeek === key) {
+                            daySnap.forEach(uSnap => {
+                                const uid = uSnap.key;
+                                const uVal = uSnap.val() || {};
+                                if (!userMap[uid]) {
+                                    userMap[uid] = { id: uid, name: uVal.name || "Telegrafista", games: 0, wins: 0, realQsos: 0 };
+                                }
+                                userMap[uid].games += Number(uVal.games) || 1;
+                                userMap[uid].wins += Number(uVal.wins) || 0;
+                                if (uVal.name && (!userMap[uid].name || userMap[uid].name === 'Telegrafista' || userMap[uid].name === 'Anonimo')) {
+                                    userMap[uid].name = uVal.name;
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        } else {
+            // Per il giorno (daily/YYYY-MM-DD), leggiamo direttamente activity/daily/YYYY-MM-DD
+            const snap = await db.ref(`activity/daily/${key}`).once('value');
+            if (snap.exists()) {
+                snap.forEach(uSnap => {
+                    const uid = uSnap.key;
+                    const uVal = uSnap.val() || {};
+                    userMap[uid] = {
+                        id: uid,
+                        name: uVal.name || "Telegrafista",
+                        games: Number(uVal.games) || 1,
+                        wins: Number(uVal.wins) || 0,
+                        realQsos: 0
+                    };
+                });
+            }
         }
 
-        // Recupero in parallelo per risolvere nomi mancanti ("Anonimo") e QSO reali
-        const userPromises = rawUsers.map(async u => {
+        // Arricchimento nomi ed eventuali QSO reali
+        const rawList = Object.values(userMap);
+        const userPromises = rawList.map(async u => {
             let realName = u.name;
             if (!realName || realName === 'Anonimo' || realName === 'Telegrafista') {
                 try {
@@ -164,66 +223,39 @@ window.renderActivityRankings = function(period, key) {
                     if (uSnap.exists() && uSnap.val()) {
                         const val = uSnap.val();
                         realName = val.alias || val.name || val.activity_call || realName;
-                        if (realName && db) {
-                            db.ref(`activity/${period}/${key}/${u.id}/name`).set(realName).catch(() => {});
-                        }
                     }
                 } catch(e) {}
             }
 
             let qsos = 0;
-            if (u.realQsos) {
-                qsos = Number(u.realQsos) || 0;
-            } else if (period === 'daily') {
-                try {
-                    const qSnap = await db.ref(`users/${u.id}/daily_real_qsos/${key}`).once('value');
-                    qsos = (qSnap.exists() && qSnap.val()) ? (Number(qSnap.val()) || 0) : 0;
-                } catch(e) {}
-            } else {
-                try {
-                    const qSnap = await db.ref(`users/${u.id}/daily_real_qsos`).once('value');
-                    if (qSnap.exists() && qSnap.val()) {
-                        Object.entries(qSnap.val()).forEach(([dStr, val]) => {
-                            let isInPeriod = false;
-                            if (period === 'weekly') {
-                                const dObj = new Date(dStr);
-                                const dWeek = (typeof window.getWeekNumber === 'function') ? window.getWeekNumber(dObj) : '';
-                                if (dWeek === key) isInPeriod = true;
-                            } else if (period === 'monthly') {
-                                if (dStr.startsWith(key)) isInPeriod = true;
-                            }
-                            if (isInPeriod) qsos += (Number(val) || 0);
-                        });
-                    }
-                } catch(e) {}
-            }
+            try {
+                const qSnap = await db.ref(`users/${u.id}/daily_real_qsos`).once('value');
+                if (qSnap.exists() && qSnap.val()) {
+                    Object.entries(qSnap.val()).forEach(([dStr, val]) => {
+                        let isInPeriod = false;
+                        if (period === 'daily' && dStr === key) isInPeriod = true;
+                        else if (period === 'weekly') {
+                            const dObj = new Date(dStr);
+                            const dWeek = (typeof window.getWeekNumber === 'function') ? window.getWeekNumber(dObj) : '';
+                            if (dWeek === key) isInPeriod = true;
+                        } else if (period === 'monthly' && dStr.startsWith(key)) {
+                            isInPeriod = true;
+                        }
+                        if (isInPeriod) qsos += (Number(val) || 0);
+                    });
+                }
+            } catch(e) {}
 
             return {
                 id: u.id,
                 name: realName || "Telegrafista",
-                games: Number(u.games) || 0,
-                wins: Number(u.wins) || 0,
+                games: u.games,
+                wins: u.wins,
                 realQsos: qsos
             };
         });
 
-        const resolvedUsers = await Promise.all(userPromises);
-
-        // Deduplicazione per ID o Nome utente per evitare duplicati nella lista
-        let usersMap = new Map();
-        resolvedUsers.forEach(u => {
-            const mapKey = u.id || u.name;
-            if (usersMap.has(mapKey)) {
-                const existing = usersMap.get(mapKey);
-                existing.games = Math.max(existing.games, u.games);
-                existing.wins = Math.max(existing.wins, u.wins);
-                existing.realQsos = Math.max(existing.realQsos, u.realQsos);
-            } else {
-                usersMap.set(mapKey, u);
-            }
-        });
-
-        let users = Array.from(usersMap.values());
+        const users = await Promise.all(userPromises);
         users.sort((a, b) => (b.games - a.games) || (b.realQsos - a.realQsos));
 
         els.activityRankList.innerHTML = '';
@@ -269,10 +301,14 @@ window.renderActivityRankings = function(period, key) {
             frag.appendChild(li);
         });
         els.activityRankList.appendChild(frag);
-    }).catch(err => {
+    } catch(err) {
         els.activityRankList.innerHTML = `
             <li style="justify-content:center; color:var(--hint-color); flex-direction:column; text-align:center;">
                 <span>Errore nel caricamento.</span>
+                <small style="font-size:0.7em; opacity:0.7;">${err.message}</small>
+            </li>`;
+    }
+};
                 <small style="font-size:0.7em; opacity:0.7;">${err.message}</small>
             </li>`;
     });
