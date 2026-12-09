@@ -1472,10 +1472,6 @@ window.finishGame = async function() {
                     resumeData: null,
                     ts: Date.now()
                 }).catch(() => {});
-
-                if (typeof window.updateActivity === 'function') {
-                    window.updateActivity(window.totalScore > 0);
-                }
             } else if (window.currentMode === 'tri_daily') {
                 let todayStr = window.getLocalDateString();
                 const slotId = window.currentTriDailySlotId || (typeof window.getTriDailySlot === 'function' ? window.getTriDailySlot().id : 'morning');
@@ -1513,10 +1509,6 @@ window.finishGame = async function() {
 
                         const safeTgUsername = window.tgUsername || (typeof tgUsername !== 'undefined' ? tgUsername : '');
 
-                        if (typeof window.updateActivity === 'function') {
-                            window.updateActivity(true);
-                        }
-
                         db.ref(`leaderboard/tri_daily/${todayStr}/${window.myId}`).set({
                             name: window.myName,
                             username: window.myPrivacy ? "" : safeTgUsername,
@@ -1535,10 +1527,6 @@ window.finishGame = async function() {
             } else if (window.currentMode === 'weekly_callsign') {
                 const curEventKey = (typeof window.getWeeklyCallsignEventKey === 'function') ? window.getWeeklyCallsignEventKey() : 'current';
                 const lbRef = db.ref(`leaderboard/weekly_callsign_challenge/${curEventKey}/${window.myId}`);
-
-                if (typeof window.updateActivity === 'function') {
-                    window.updateActivity(window.totalScore > 0);
-                }
 
                 lbRef.once('value', s => {
                     const oldData = s.val();
@@ -1602,10 +1590,6 @@ window.finishGame = async function() {
                     date: todayStr,
                     ts: Date.now()
                 }).catch(() => {});
-
-                if (typeof window.updateActivity === 'function') {
-                    window.updateActivity(window.totalScore > 0);
-                }
 
                 window.showToast(currentLang === 'it' ? `🏆 Sfida Speciale Completata! (${window.totalScore} pt)` : `🏆 Special Challenge Completed! (${window.totalScore} pt)`);
                 dbPath = null;
