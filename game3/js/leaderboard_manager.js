@@ -147,7 +147,7 @@ window.showLeaderboardTab = function(modeValue) {
     } else if (modeValue === 'custom_contest') {
         window.fetchAndRenderCustomContestLeaderboard();
     } else if (modeValue === 'daily_challenge') {
-        window.fetchAndRenderGlobalLeaderboard('daily_challenge', null);
+        window.fetchAndRenderDailyChallengeLeaderboard(0);
     } else if (modeValue === 'trn_global') {
         if (els.trnSubTabs) els.trnSubTabs.style.display = 'flex';
         window.fetchAndRenderGlobalLeaderboard('tournaments', null);
@@ -412,82 +412,59 @@ window.populateDynamicFilters = function(modePath, subTypeFilter = "") {
     });
 };
 
-window.fetchAndRenderTriDailyLeaderboard = function() {
+window.fetchAndRenderTriDailyLeaderboard = function(requestedOffset = 0) {
     const container = els.leaderboardContainer;
     if (!container) return;
 
-    const todayStr = window.getLocalDateString();
-    container.innerHTML = `<p style="text-align:center; color:var(--hint-color); padding:20px;">Caricamento Classifica Tripla del ${todayStr}...</p>`;
+    window.triDailyDayOffset = requestedOffset;
 
-    // SELF-HEALING AUTOMATICO AVANZATO: Ripristina e ricalcola le sessioni sia da tri_daily_attempt che dallo storico di oggi
-    if (db && window.myId) {
-        Promise.all([
-            db.ref(`users/${window.myId}/tri_daily_attempt/${todayStr}`).once('value').catch(() => null),
-            db.ref(`users/${window.myId}/history`).orderByChild('mode').equalTo('tri_daily').once('value').catch(() => null)
-        ]).then(([attemptSnap, histSnap]) => {
-            let attempt = (attemptSnap && attemptSnap.exists()) ? (attemptSnap.val() || {}) : {};
+    const targetDateObj = new Date();
+    targetDateObj.setDate(targetDateObj.getDate() - requestedOffset);
 
-            // Recuperiamo eventuali sessioni registrate nello storico di oggi
-            if (histSnap && histSnap.exists()) {
-                histSnap.forEach(child => {
-                    const val = child.val();
-                    if (val) {
-                        const matchDate = (typeof window.getLocalDateString === 'function')
-                            ? window.getLocalDateString(val.date || val.ts)
-                            : String(val.date || '').split('T')[0];
+    const year = targetDateObj.getFullYear();
+    const month = String(targetDateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(targetDateObj.getDate()).padStart(2, '0');
+    const dateStr = `${year}-${month}-${day}`;
+    const formattedDateLabel = `${day}/${month}/${year}`;
 
-                        if (matchDate === todayStr) {
-                            const slot = val.slotId || (val.wordCount === 10 ? 'morning' : (val.wordCount === 15 ? 'afternoon' : 'evening'));
-                            if (!attempt[slot] || !attempt[slot].score) {
-                                attempt[slot] = {
-                                    played: true,
-                                    completed: true,
-                                    score: Number(val.score) || 0,
-                                    peakWpm: Number(val.wpm) || 20
-                                };
-                            }
-                        }
-                    }
-                });
-            }
+    const hasPrev = requestedOffset < 90;
+    const hasNext = requestedOffset > 0;
 
-            let totalScoreSum = 0;
-            let completedSlotsCount = 0;
-            let bestPeakWpm = 0;
+    const prevBtn = hasPrev
+        ? `<button onclick="window.fetchAndRenderTriDailyLeaderboard(${requestedOffset + 1})" title="Giorno Precedente" style="background:none; border:1px solid #ff9800; color:#ff9800; font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">◀️ Passata</button>`
+        : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">◀️ Passata</button>`;
 
-            ['morning', 'afternoon', 'evening'].forEach(s => {
-                if (attempt[s] && typeof attempt[s].score === 'number' && attempt[s].score > 0) {
-                    totalScoreSum += Number(attempt[s].score) || 0;
-                    completedSlotsCount++;
-                    const slotPeak = Number(attempt[s].peakWpm || attempt[s].finalWpm || attempt[s].wpm || 0);
-                    if (slotPeak > bestPeakWpm) bestPeakWpm = slotPeak;
-                }
-            });
+    const nextBtn = hasNext
+        ? `<button onclick="window.fetchAndRenderTriDailyLeaderboard(${requestedOffset - 1})" title="Giorno Successivo" style="background:none; border:1px solid #ff9800; color:#ff9800; font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">Recente ▶️</button>`
+        : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">Recente ▶️</button>`;
 
-            if (completedSlotsCount > 0) {
-                db.ref(`leaderboard/tri_daily/${todayStr}/${window.myId}`).update({
-                    name: window.myName,
-                    username: window.myPrivacy ? "" : (window.tgUsername || ""),
-                    totalScore: totalScoreSum,
-                    completedSlots: completedSlotsCount,
-                    peakWpm: bestPeakWpm,
-                    morningScore: attempt.morning?.score || 0,
-                    afternoonScore: attempt.afternoon?.score || 0,
-                    eveningScore: attempt.evening?.score || 0,
-                    date: (typeof window.getLocalDateString === 'function') ? window.getLocalDateString() : new Date().toLocaleDateString('it-IT')
-                }).catch(() => {});
-            }
-        }).catch(() => {});
-    }
+    let htmlHeader = `
+        <div style="background:rgba(255,152,0,0.12); padding:10px 12px; border-radius:10px; border:1px solid #ff9800; margin-bottom:12px; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div>${prevBtn}</div>
+                <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">
+                    <b style="color:#ff9800; font-size:1.02em;">🏆 Sfida Tripla (3 Sessioni)</b><br>
+                    <small style="color:var(--hint-color); font-size:0.85em; font-weight:bold;">📅 Data: ${dateStr} ${requestedOffset === 0 ? '(Oggi)' : ''}</small>
+                </div>
+                <div>${nextBtn}</div>
+            </div>
+        </div>
+    `;
 
-    db.ref(`leaderboard/tri_daily/${todayStr}`).orderByChild('totalScore').limitToLast(100).once('value', snapshot => {
+    container.innerHTML = htmlHeader + `<p style="text-align:center; padding:20px; color:var(--hint-color);">Caricamento classifica del ${formattedDateLabel}...</p>`;
+
+    if (!db) return;
+
+    db.ref(`leaderboard/tri_daily/${dateStr}`).orderByChild('totalScore').limitToLast(100).once('value', snapshot => {
         if (!snapshot.exists()) {
-            container.innerHTML = `<p style="text-align:center; color:var(--hint-color); padding:20px;">Nessun partecipante nella Sfida Tripla di oggi (${todayStr}). Gioca la prima sessione per guidare la classifica! 🚀</p>`;
+            container.innerHTML = htmlHeader + `<p style="text-align:center; color:var(--hint-color); padding:20px;">Nessun risultato registrato per la Sfida Tripla del ${formattedDateLabel}.</p>`;
             return;
         }
 
+        const isToday = (requestedOffset === 0);
         const nowHour = new Date().getHours();
         const isSlotTimeReached = (slotId) => {
+            if (!isToday) return true;
             if (slotId === 'morning') return nowHour >= 6;
             if (slotId === 'afternoon') return nowHour >= 12;
             if (slotId === 'evening') return nowHour >= 18;
@@ -516,11 +493,7 @@ window.fetchAndRenderTriDailyLeaderboard = function() {
 
         players.sort((a, b) => (Number(b.totalScore) - Number(a.totalScore)) || (Number(b.peakWpm) - Number(a.peakWpm)));
 
-        let html = `
-            <div style="background:rgba(255,152,0,0.1); padding:10px; border-radius:8px; border:1px solid #ff9800; margin-bottom:12px; text-align:center;">
-                <b style="color:#ff9800;">🏆 Sfida Tripla Giornaliera (${todayStr})</b>
-                <div style="font-size:0.8em; color:var(--hint-color); margin-top:4px;">Punteggio cumulativo delle 3 sessioni (Mattina, Pomeriggio, Sera)</div>
-            </div>
+        let html = htmlHeader + `
             <table class="leaderboard-table" style="width:100% !important; border-collapse:collapse; font-size:0.85em; table-layout:auto;">
                 <thead>
                     <tr style="border-bottom:2px solid var(--link-color); text-align:left;">
@@ -547,7 +520,7 @@ window.fetchAndRenderTriDailyLeaderboard = function() {
             const commentText = p.comment ? ((typeof window.escapeHtml === 'function') ? window.escapeHtml(p.comment) : p.comment) : "";
             const commentBtn = commentText ? `<button class="action-btn-small btn-secondary" onclick="window.togglePlayerCommentBox('${boxId}')" title="Leggi commento a caldo" style="width:auto; padding:1px 5px; margin-left:6px; font-size:0.75em;">💬</button>` : "";
             const isMeOrAdmin = (isMe || window.isAdmin);
-            const commentPath = `leaderboard/tri_daily/${todayStr}/${p.id}/comment`;
+            const commentPath = `leaderboard/tri_daily/${dateStr}/${p.id}/comment`;
             const trashBtn = isMeOrAdmin ? `<button onclick="window.deletePlayerComment('${commentPath}', '${boxId}')" title="Elimina commento" style="background:none; border:none; color:#f44336; cursor:pointer; font-size:0.9em; margin-left:6px;">🗑️</button>` : "";
 
             const realQsosBadge = (p.realQsos && Number(p.realQsos) > 0) ? `<span style="font-size:0.75em; color:#00bcd4; font-weight:bold; margin-left:4px;" title="QSO Reali effettuati in radio oggi">[📻 ${p.realQsos} QSO]</span>` : "";
@@ -577,6 +550,132 @@ window.fetchAndRenderTriDailyLeaderboard = function() {
                 `;
             }
         });
+
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+    });
+};
+
+window.fetchAndRenderDailyChallengeLeaderboard = function(requestedOffset = 0) {
+    const container = els.leaderboardContainer;
+    if (!container) return;
+
+    window.dailyChallengeDayOffset = requestedOffset;
+
+    const targetDateObj = new Date();
+    targetDateObj.setDate(targetDateObj.getDate() - requestedOffset);
+
+    const year = targetDateObj.getFullYear();
+    const month = String(targetDateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(targetDateObj.getDate()).padStart(2, '0');
+    const dateStr = `${year}-${month}-${day}`;
+    const formattedDateLabel = `${day}/${month}/${year}`;
+
+    const hasPrev = requestedOffset < 90;
+    const hasNext = requestedOffset > 0;
+
+    const prevBtn = hasPrev
+        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset + 1})" title="Giorno Precedente" style="background:none; border:1px solid var(--link-color); color:var(--link-color); font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">◀️ Passata</button>`
+        : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">◀️ Passata</button>`;
+
+    const nextBtn = hasNext
+        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset - 1})" title="Giorno Successivo" style="background:none; border:1px solid var(--link-color); color:var(--link-color); font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">Recente ▶️</button>`
+        : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">Recente ▶️</button>`;
+
+    let htmlHeader = `
+        <div style="background:rgba(0,188,212,0.12); padding:10px 12px; border-radius:10px; border:1px solid var(--link-color); margin-bottom:12px; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div>${prevBtn}</div>
+                <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">
+                    <b style="color:var(--link-color); font-size:1.02em;">📅 Sfida Giornaliera Classica</b><br>
+                    <small style="color:var(--hint-color); font-size:0.85em; font-weight:bold;">📅 Data: ${dateStr} ${requestedOffset === 0 ? '(Oggi)' : ''}</small>
+                </div>
+                <div>${nextBtn}</div>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = htmlHeader + `<p style="text-align:center; padding:20px; color:var(--hint-color);">Caricamento classifica del ${formattedDateLabel}...</p>`;
+
+    if (!db) return;
+
+    db.ref(`leaderboard/daily_challenge/${dateStr}`).orderByChild('score').limitToLast(100).once('value', snapshot => {
+        if (!snapshot.exists()) {
+            container.innerHTML = htmlHeader + `<p style="text-align:center; color:var(--hint-color); padding:20px;">Nessun risultato registrato per la Sfida Giornaliera del ${formattedDateLabel}.</p>`;
+            return;
+        }
+
+        let players = [];
+        snapshot.forEach(child => {
+            let p = child.val();
+            if (p && (Number(p.score) > 0 || p.name)) {
+                p.id = child.key;
+                p.dbPath = `leaderboard/daily_challenge/${dateStr}/${child.key}`;
+                players.push(p);
+            }
+        });
+
+        players.sort((a, b) => (Number(b.score) - Number(a.score)) || (Number(b.wpm) - Number(a.wpm)));
+
+        let html = htmlHeader + `
+            <table class="leaderboard-table" style="width:100%; border-collapse:collapse; font-size:0.85em;">
+                <thead>
+                    <tr style="border-bottom:2px solid var(--link-color); text-align:left;">
+                        <th style="padding:6px;">#</th>
+                        <th style="padding:6px;">Telegrafista</th>
+                        <th style="padding:6px; text-align:right;">Punteggio</th>
+                        <th style="padding:6px; text-align:right;">Velocità</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        players.forEach((p, idx) => {
+            const rank = idx + 1;
+            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+            const isMe = (p.id === window.myId);
+            const name = (typeof window.escapeHtml === 'function') ? window.escapeHtml(p.name || 'Telegrafista') : (p.name || 'Telegrafista');
+            const score = p.score || 0;
+            const wpm = p.wpm || p.peakWpm || 20;
+
+            const boxId = `daily_comment_box_${idx}_${p.id}`;
+            const commentText = p.comment ? ((typeof window.escapeHtml === 'function') ? window.escapeHtml(p.comment) : p.comment) : "";
+            const commentBtn = commentText ? `<button class="action-btn-small btn-secondary" onclick="window.togglePlayerCommentBox('${boxId}')" title="Leggi commento a caldo" style="width:auto; padding:1px 5px; margin-left:6px; font-size:0.75em;">💬</button>` : "";
+            const isMeOrAdmin = (isMe || window.isAdmin);
+            const commentPath = `leaderboard/daily_challenge/${dateStr}/${p.id}/comment`;
+            const trashBtn = isMeOrAdmin ? `<button onclick="window.deletePlayerComment('${commentPath}', '${boxId}')" title="Elimina commento" style="background:none; border:none; color:#f44336; cursor:pointer; font-size:0.9em; margin-left:6px;">🗑️</button>` : "";
+
+            const realQsosBadge = (p.realQsos && Number(p.realQsos) > 0) ? `<span style="font-size:0.75em; color:#00bcd4; font-weight:bold; margin-left:4px;" title="QSO Reali effettuati in radio oggi">[📻 ${p.realQsos} QSO]</span>` : "";
+
+            html += `
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${isMe ? 'background:rgba(0,188,212,0.18); font-weight:bold;' : ''}">
+                    <td style="padding:8px 6px;">${medal}</td>
+                    <td style="padding:8px 6px;">${name} ${realQsosBadge} ${commentBtn}</td>
+                    <td style="padding:8px 6px; text-align:right; color:#00ffcc;"><b>${score} pt</b></td>
+                    <td style="padding:8px 6px; text-align:right;">${wpm} WPM</td>
+                </tr>
+            `;
+
+            if (commentText) {
+                html += `
+                    <tr id="${boxId}" style="display:none; background:rgba(0,188,212,0.12); border-bottom:2px solid #00bcd4;">
+                        <td colspan="4" style="padding:8px 14px; text-align:left; width:100%; box-sizing:border-box;">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; max-width:100%; box-sizing:border-box; gap:10px;">
+                                <div style="font-style:italic; font-weight:normal; font-size:0.88em; line-height:1.45; color:var(--text-color); flex:1; word-break:break-word; white-space:normal;">
+                                    💭 <b>Commento:</b> "${commentText}"
+                                </div>
+                                <div style="flex-shrink:0;">${trashBtn}</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+    });
+};
 
         html += `</tbody></table>`;
         container.innerHTML = html;
