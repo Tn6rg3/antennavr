@@ -1573,10 +1573,10 @@ window.finishGame = async function() {
                     Number(window.peakWpm) || 0,
                     Number(window.currentWpm) || 0,
                     Number(peakWpm) || 0,
-                    Number(currentWpm) || 0,
-                    Number(settings.wpm) || 20
+                    Number(currentWpm) || 0
                 );
-                const finalPeakWpm = Math.min(70, Math.max(5, rawPeak));
+                const baseWpm = Number(settings.wpm) || 20;
+                const finalPeakWpm = Math.min(70, Math.max(baseWpm, rawPeak));
 
                 db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).set({
                     played: true,
@@ -1584,6 +1584,7 @@ window.finishGame = async function() {
                     score: window.totalScore,
                     wpm: finalPeakWpm,
                     peakWpm: finalPeakWpm,
+                    finalWpm: finalPeakWpm,
                     ts: Date.now()
                 }).catch(() => {});
 
@@ -1596,6 +1597,7 @@ window.finishGame = async function() {
                     score: window.totalScore,
                     wpm: finalPeakWpm,
                     peakWpm: finalPeakWpm,
+                    finalWpm: finalPeakWpm,
                     realQsos: todayRealQsos,
                     date: todayStr,
                     ts: Date.now()
@@ -1622,17 +1624,19 @@ window.finishGame = async function() {
                 dbPath = `leaderboard/${modeFolder}/${window.myId}`;
             }
 
-            // VERIFICA PARAMETRI PERSONALIZZATI (Escludiamo dalla Classifica Ufficiale le partite in Singolo con parametri modificati)
+            // VERIFICA PARAMETRI PERSONALIZZATI (Escludiamo dalla Classifica Ufficiale le partite in Singolo con parametri modificati o Dizionario Personale)
             // La spaziatura caratteri (Farnsworth) e personalizzata SOLO SE charSpaceWpm e maggiore di 0 E inferiore alla velocita iniziale
             const startWpmVal = Number(window.baseWpm || window.currentWpm || 20);
             const isCustomCharSpace = !!(window.charSpaceWpm && Number(window.charSpaceWpm) > 0 && Number(window.charSpaceWpm) < startWpmVal);
             const isCustomWordSpace = !!(window.wordSpaceMult && Math.abs(Number(window.wordSpaceMult) - 1.0) > 0.01);
+            const isCustomDictMode = (window.currentMode === 'custom') || !!(window.customDictionary && window.customDictionary.length > 0 && window.currentMode === 'custom');
 
             const hasCustomParameters = !isActuallyMulti && (
                 !!window.isEasyMode ||
                 !!window.isFixedSpeed ||
                 isCustomCharSpace ||
-                isCustomWordSpace
+                isCustomWordSpace ||
+                isCustomDictMode
             );
 
             // --- AGGIORNAMENTO RECORD MAX WPM MENSILE PER QUALSIASI PARTITA VALIDA ---
@@ -1660,10 +1664,11 @@ window.finishGame = async function() {
 
             if (dbPath) {
                 if (hasCustomParameters) {
-                    console.log("GameCore: Partita in Singolo con parametri modificati (Semplice/FixedSpeed/Spaziatura). Esclusa dalla Classifica Ufficiale.");
-                    window.showToast(currentLang === 'it'
-                        ? "⚠️ Parametri personalizzati attivi: la partita non entra nella Classifica Ufficiale."
-                        : "⚠️ Custom parameters active: match excluded from Official Leaderboard.");
+                    const customMsg = isCustomDictMode
+                        ? (currentLang === 'it' ? "⚠️ Dizionario Personale attivo: la partita non entra nella Classifica Ufficiale." : "⚠️ Custom dictionary active: match excluded from Official Leaderboard.")
+                        : (currentLang === 'it' ? "⚠️ Parametri personalizzati attivi: la partita non entra nella Classifica Ufficiale." : "⚠️ Custom parameters active: match excluded from Official Leaderboard.");
+                    console.log("GameCore: " + customMsg);
+                    window.showToast(customMsg);
                 } else {
                     db.ref(dbPath).once('value', s => {
                         let oldData = s.val();

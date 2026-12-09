@@ -1029,17 +1029,11 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                     p.id = child.key;
                     p.dbPath = `leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`;
 
-                    // RECOVERY AUTOMATICO WPM SE BLOGGATO O ANOMALO (es. > 70 WPM o <= baseWpm):
-                    let realWpm = Math.max(Number(p.peakWpm || 0), Number(p.wpm || 0));
+                    // LETTURA E RECOVERY WPM REALE PICCO RAGGIUNTO:
+                    let realWpm = Number(p.peakWpm || p.wpm || p.finalWpm || 0);
 
-                    if (realWpm > 70 || (realWpm <= baseWpm && Number(p.score) > 0)) {
-                        if (isCharsMode) {
-                            // In modalita caratteri ad oltranza, la velocita sale gradualmente ma con tetto massimo di 60 WPM
-                            const estimatedWpmGain = Math.min(40, Math.round(Number(p.score || 0) / 100));
-                            realWpm = Math.min(60, Math.max(baseWpm, baseWpm + estimatedWpmGain));
-                        } else {
-                            realWpm = Math.min(60, Math.max(baseWpm, Math.round(baseWpm + Math.min(30, Number(p.score || 0) / 100))));
-                        }
+                    if (realWpm > 70 || realWpm <= 0) {
+                        realWpm = baseWpm;
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;
                         db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
