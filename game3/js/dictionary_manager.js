@@ -195,65 +195,55 @@ window.getGameWords = function(num, mode, options = {}) {
 };
 
 window.generateRealisticCallsign = function() {
-    const prefixes = [
-        "I", "IK", "IZ", "IU", "IT9", "IV3", "IW", "IS0", "IN3",
-        "K", "W", "N", "AA", "AB", "AC", "KB", "KC", "KD", "WA", "WB",
-        "DL", "DK", "DF", "DG", "DH", "DO", "DJ",
-        "F", "FC", "FG", "FO",
-        "G", "GX", "M", "2E", "GW", "GM",
-        "EA", "EB", "EC", "ED",
-        "PA", "PB", "PD", "PE",
-        "OH", "OH0", "OG",
-        "JA", "JH", "JR",
-        "VK", "VK2", "VK3",
-        "ZS", "ZR",
-        "PY", "PU",
-        "LU", "LW",
-        "VE", "VA", "VY",
-        "LA", "LB",
-        "SM", "SA",
-        "ON", "OO",
-        "OE", "OE3",
-        "HB9", "HB0",
-        "OK", "OL",
-        "OM",
-        "SP", "SQ", "SN",
-        "HA", "HG",
-        "YO", "YR",
-        "LZ",
-        "SV", "SZ",
-        "9A",
-        "S5",
-        "E7",
-        "UR", "US", "UW",
-        "RA", "RK", "RU", "RW"
+    const callsignTemplates = [
+        // ITALIA (Forte presenza dato il target)
+        { type: 'IT', prefixes: ['IK', 'IZ', 'IU', 'IW', 'IT9', 'IS0', 'IN3', 'IV3', 'IP1', 'IQ'], digits: ['1','2','3','4','5','6','7','8','9','0'] },
+        // USA (ARRL / FCC)
+        { type: 'US', prefixes: ['K', 'W', 'N', 'AA', 'AB', 'AC', 'KB', 'KC', 'KD', 'KE', 'KF', 'WA', 'WB'], digits: ['1','2','3','4','5','6','7','8','9','0'] },
+        // GERMANIA (DARC)
+        { type: 'DE', prefixes: ['DL', 'DK', 'DF', 'DG', 'DH', 'DJ', 'DO', 'DB'], digits: ['1','2','3','4','5','6','7','8','9','0'] },
+        // REGNO UNITO (RSGB)
+        { type: 'UK', prefixes: ['G', 'M', '2E0', '2E1', 'MM0', 'MW0', 'GI0', 'GM0'], digits: ['0','1','2','3','4','5','6','7','8','9'] },
+        // FRANCIA (REF)
+        { type: 'FR', prefixes: ['F', 'FA', 'FB', 'FC', 'FD', 'FG', 'FH', 'FM', 'FO'], digits: ['1','2','3','4','5','6','8'] },
+        // SPAGNA (URE)
+        { type: 'ES', prefixes: ['EA', 'EB', 'EC', 'ED', 'EF'], digits: ['1','2','3','4','5','6','7','8'] },
+        // GIAPPONE (JARL)
+        { type: 'JP', prefixes: ['JA', 'JH', 'JR', 'JE', 'JF', 'JG', 'JI', 'JJ'], digits: ['1','2','3','4','5','6','7','8','9','0'] },
+        // OLANDA
+        { type: 'NL', prefixes: ['PA', 'PB', 'PD', 'PE', 'PI'], digits: ['0','1','2','3','4','5','7','8','9'] },
+        // SVIZZERA / AUSTRIA
+        { type: 'CH_OE', prefixes: ['HB9', 'HB0', 'OE1', 'OE3', 'OE5', 'OE6'], digits: [''] },
+        // CANADA
+        { type: 'CA', prefixes: ['VE', 'VA', 'VY'], digits: ['1','2','3','4','5','6','7'] },
+        // SVEZIA / NORVEGIA / FINLANDIA
+        { type: 'SCA', prefixes: ['SM', 'SA', 'LA', 'LB', 'OH', 'OH0'], digits: ['0','1','2','3','4','5','6','7'] },
+        // EST EUROPA (Polonia, Cechia, Ungheria, Croazia, Slovenia, Romania)
+        { type: 'EAST', prefixes: ['SP', 'SQ', 'OK', 'OL', 'OM', 'HA', 'HG', '9A', 'S5', 'E7', 'UR', 'US', 'RA', 'RK'], digits: ['1','2','3','4','5','6','7','8','9','0'] },
+        // SUD AMERICA / AUSTRALIA / SUDAFRICA
+        { type: 'WORLD', prefixes: ['PY', 'PU', 'LU', 'LW', 'VK', 'ZL', 'ZS'], digits: ['1','2','3','4','5','6','7','8'] }
     ];
 
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const digits = "0123456789";
 
-    let prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const template = callsignTemplates[Math.floor(Math.random() * callsignTemplates.length)];
+    let prefix = template.prefixes[Math.floor(Math.random() * template.prefixes.length)];
 
     if (!/\d/.test(prefix)) {
-        prefix += digits[Math.floor(Math.random() * digits.length)];
+        const digit = template.digits[Math.floor(Math.random() * template.digits.length)];
+        prefix += digit;
     }
 
-    let suffixLength = (prefix.length < 3) ? 3 : (Math.random() < 0.65 ? 3 : 2);
-
+    const suffixLen = (Math.random() < 0.20) ? 2 : 3;
     let suffix = "";
-    for (let i = 0; i < suffixLength; i++) {
+    for (let i = 0; i < suffixLen; i++) {
         suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
     }
 
-    let callsign = prefix + suffix;
+    let callsign = (prefix + suffix).toUpperCase();
 
-    while (callsign.length < 5) {
-        callsign += alphabet[Math.floor(Math.random() * alphabet.length)];
-    }
-
-    if (Math.random() < 0.12) {
-        const modifiers = ["/P","/QRP"];
-        callsign += modifiers[Math.floor(Math.random() * modifiers.length)];
+    if (Math.random() < 0.10) {
+        callsign += (Math.random() < 0.70 ? "/P" : "/QRP");
     }
 
     return callsign;
