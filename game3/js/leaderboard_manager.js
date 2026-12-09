@@ -1014,7 +1014,7 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                 return;
             }
 
-            let players = [];
+            const playerPromises = [];
             const isCharsMode = (currentContest.mode === 'chars');
             const baseWpm = Number(currentContest.wpm) || 20;
 
@@ -1024,25 +1024,56 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                     p.id = child.key;
                     p.dbPath = `leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`;
 
-                    // LETTURA E RECOVERY WPM REALE PICCO RAGGIUNTO:
-                    let realWpm = Number(p.peakWpm || p.wpm || p.finalWpm || 0);
+                    // RECUPERO DAL TENTATIVO ORIGINALE DELL'UTENTE PER ESTRARRE IL PICCO WPM EFFETTIVO
+                    const prom = db.ref(`users/${p.id}/custom_contest_attempts/${contestDate}/${contestId}`).once('value').then(attSnap => {
+                        let attWpm = 0;
+                        if (attSnap.exists() && attSnap.val()) {
+                            const att = attSnap.val();
+                            if (att.matchDetailsArray && Array.isArray(att.matchDetailsArray) && att.matchDetailsArray.length > 0) {
+                                attWpm = Math.max(...att.matchDetailsArray.map(m => Number(m.wpm || 0)));
+                            } else if (att.matchDetails && Array.isArray(att.matchDetails) && att.matchDetails.length > 0) {
+                                attWpm = Math.max(...att.matchDetails.map(m => Number(m.wpm || 0)));
+                            }
+                            if (!attWpm || attWpm <= 0) {
+                                attWpm = Number(att.peakWpm || att.wpm || att.finalWpm || 0);
+                            }
+                        }
 
-                    if (realWpm > 70 || realWpm <= 0) {
-                        realWpm = baseWpm;
+                        let realWpm = attWpm || Number(p.peakWpm || p.wpm || p.finalWpm || 0);
+
+                        // Se il dato era rimasto bloccato o sovrascritto a 60 WPM, ricalcoliamo la velocita dai caratteri corretti
+                        if ((realWpm === 60 || realWpm <= baseWpm) && isCharsMode && Number(p.score) > 0) {
+                            const charsCount = Math.round(Number(p.score) / 100);
+                            realWpm = Math.min(65, Math.max(baseWpm, baseWpm + charsCount));
+                        }
+
+                        if (realWpm > 70 || realWpm <= 0) realWpm = baseWpm;
+
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;
-                        db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
-                            wpm: realWpm,
-                            peakWpm: realWpm
-                        }).catch(() => {});
-                    } else {
-                        p.wpm = Math.min(70, Math.max(5, realWpm));
-                        p.peakWpm = p.wpm;
-                    }
 
-                    players.push(p);
+                        // Aggiorniamo il nodo su Firebase se il WPM differisce da quello registrato
+                        if (p.wpm !== Number(child.val().wpm)) {
+                            db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
+                                wpm: realWpm,
+                                peakWpm: realWpm
+                            }).catch(() => {});
+                        }
+
+                        return p;
+                    }).catch(() => {
+                        let realWpm = Number(p.peakWpm || p.wpm || baseWpm);
+                        if (realWpm > 70 || realWpm <= 0) realWpm = baseWpm;
+                        p.wpm = realWpm;
+                        p.peakWpm = realWpm;
+                        return p;
+                    });
+
+                    playerPromises.push(prom);
                 }
             });
+
+            const players = await Promise.all(playerPromises);
 
             players.sort((a, b) => (Number(b.score) - Number(a.score)) || (Number(b.wpm) - Number(a.wpm)));
 
