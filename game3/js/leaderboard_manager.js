@@ -1095,16 +1095,18 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                 const rank = idx + 1;
                 const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
                 const isMe = (p.id === window.myId);
+                const isMeOrAdmin = isMe || window.isAdmin;
                 const name = (typeof window.escapeHtml === 'function') ? window.escapeHtml(p.name || 'Telegrafista') : (p.name || 'Telegrafista');
                 const score = p.score || 0;
                 const wpm = p.wpm || p.peakWpm || 20;
 
                 const realQsosBadge = (p.realQsos && Number(p.realQsos) > 0) ? `<span style="font-size:0.75em; color:#00bcd4; font-weight:bold; margin-left:4px;" title="QSO Reali effettuati in radio oggi">[📻 ${p.realQsos} QSO]</span>` : "";
+                const deleteBtn = (isMeOrAdmin && p.dbPath) ? `<button onclick="event.stopPropagation(); window.deleteLeaderboardEntry('${p.dbPath}')" title="Cancella voce" style="background:none; border:none; color:#f44336; cursor:pointer; font-size:1.0em; margin-left:6px; opacity:0.8;">🗑️</button>` : "";
 
                 html += `
                     <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${isMe ? 'background:rgba(0,255,204,0.18); font-weight:bold;' : ''}">
                         <td style="padding:8px 6px;">${medal}</td>
-                        <td style="padding:8px 6px;">${name} ${realQsosBadge}</td>
+                        <td style="padding:8px 6px;">${name} ${realQsosBadge} ${deleteBtn}</td>
                         <td style="padding:8px 6px; text-align:right; color:#00ffcc;"><b>${score} pt</b></td>
                         <td style="padding:8px 6px; text-align:right;">${wpm} WPM</td>
                     </tr>
@@ -1535,10 +1537,10 @@ window.renderPlayersListHTML = function(players, container, showWordCount, isTea
         const actionsScoreDiv = document.createElement('div');
         actionsScoreDiv.style.cssText = "display:flex; align-items:center; gap:8px; justify-content:flex-end;";
 
-        // BOTTONE CANCELLA RECORD (Consentito per record normali; BLOCCO REGOLAMENTO per Sfida Giornaliera tranne che per Admin)
+        // BOTTONE CANCELLA RECORD (Consentito per Admin su qualsiasi record; consentito per utente sui propri record personali non contest)
         const isMyRecord = player.id === window.myId || (isTeam && player.id === window.myTeamId);
         const isScheduledContest = player.dbPath && (player.dbPath.includes('/daily_challenge/') || player.dbPath.includes('/tri_daily/') || player.dbPath.includes('/weekly_callsign_challenge/'));
-        const allowDelete = isMyRecord && player.dbPath && (!isScheduledContest || window.isAdmin);
+        const allowDelete = player.dbPath && (window.isAdmin || (isMyRecord && !isScheduledContest));
 
         if (allowDelete) {
             const delBtn = document.createElement('button');
