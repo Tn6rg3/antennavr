@@ -1024,6 +1024,11 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                     p.id = child.key;
                     p.dbPath = `leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`;
 
+                    // ESCLUSIONE RIGOROSA DATI VECCHI CON PARAMETRI PERSONALIZZATI
+                    if (p.hasCustomParameters === true || p.customParameters === true || p.isFixedSpeed === true || p.isEasyMode === true || p.fixedSpeed === true || p.easyMode === true) {
+                        return;
+                    }
+
                     // RECUPERO DAL TENTATIVO ORIGINALE DELL'UTENTE PER ESTRARRE IL PICCO WPM EFFETTIVO
                     const prom = db.ref(`users/${p.id}/custom_contest_attempts/${contestDate}/${contestId}`).once('value').then(attSnap => {
                         let attWpm = 0;
@@ -1419,6 +1424,11 @@ window.renderPlayersListHTML = function(players, container, showWordCount, isTea
     }
 
     players.forEach((player, index) => {
+        // ESCLUSIONE RIGOROSA DATI VECCHI CREATI CON PARAMETRI PERSONALIZZATI
+        if (player.hasCustomParameters === true || player.customParameters === true || player.isFixedSpeed === true || player.isEasyMode === true || player.fixedSpeed === true || player.easyMode === true) {
+            return;
+        }
+
         // --- FILTRO PRIVACY LEADERBOARD ---
         // Se l'utente ha attivato la privacy, non compare nella classifica globale per gli altri.
         // Permettiamo all'utente stesso di vedersi (con etichetta) per permettergli di gestire il record.
