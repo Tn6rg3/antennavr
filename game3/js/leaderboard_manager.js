@@ -992,7 +992,7 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
             ? `<button onclick="window.navigateCustomContestLeaderboard(-1)" title="Sfida Successiva" style="background:none; border:1px solid #00ffcc; color:#00ffcc; font-size:0.9em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">Recente ▶️</button>`
             : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.9em; padding:3px 8px; border-radius:6px; white-space:nowrap;">Recente ▶️</button>`;
 
-        db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}`).orderByChild('score').limitToLast(100).once('value', snapshot => {
+        db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}`).orderByChild('score').limitToLast(100).once('value', async snapshot => {
             let htmlHeader = `
                 <div style="background:rgba(0,255,204,0.12); padding:10px 12px; border-radius:10px; border:1px solid #00ffcc; margin-bottom:12px; text-align:center;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
