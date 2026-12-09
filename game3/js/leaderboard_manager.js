@@ -1041,13 +1041,13 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
 
                         let realWpm = attWpm || Number(p.peakWpm || p.wpm || p.finalWpm || 0);
 
-                        // Se il dato era rimasto bloccato o sovrascritto a 60 WPM, ricalcoliamo la velocita dai caratteri corretti
-                        if ((realWpm === 60 || realWpm <= baseWpm) && isCharsMode && Number(p.score) > 0) {
+                        // SE IL DATO ERA RIMASTO BLOCCATO O SOVRASCRITTO AL VALORE BASE, RICALCOLIAMO DAI CARATTERI CORRETTI (SENZA LIMITI ARTIFICIALI)
+                        if ((realWpm <= baseWpm || realWpm === 60) && isCharsMode && Number(p.score) > 0) {
                             const charsCount = Math.round(Number(p.score) / 100);
-                            realWpm = Math.min(65, Math.max(baseWpm, baseWpm + charsCount));
+                            realWpm = Math.max(baseWpm, baseWpm + charsCount);
                         }
 
-                        if (realWpm > 70 || realWpm <= 0) realWpm = baseWpm;
+                        if (!realWpm || realWpm <= 0) realWpm = baseWpm;
 
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;

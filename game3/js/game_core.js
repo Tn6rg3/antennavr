@@ -1576,7 +1576,7 @@ window.finishGame = async function() {
                     Number(currentWpm) || 0
                 );
                 const baseWpm = Number(settings.wpm) || 20;
-                const finalPeakWpm = Math.min(70, Math.max(baseWpm, rawPeak));
+                const finalPeakWpm = Math.max(baseWpm, rawPeak);
 
                 db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).set({
                     played: true,
