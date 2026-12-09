@@ -1569,13 +1569,14 @@ window.finishGame = async function() {
 
                 localStorage.setItem(`cwgame_custom_contest_played_${todayStr}_${contestId}`, 'true');
 
-                const finalPeakWpm = Math.max(
+                const rawPeak = Math.max(
                     Number(window.peakWpm) || 0,
                     Number(window.currentWpm) || 0,
                     Number(peakWpm) || 0,
                     Number(currentWpm) || 0,
                     Number(settings.wpm) || 20
                 );
+                const finalPeakWpm = Math.min(70, Math.max(5, rawPeak));
 
                 db.ref(`users/${window.myId}/custom_contest_attempts/${todayStr}/${contestId}`).set({
                     played: true,
