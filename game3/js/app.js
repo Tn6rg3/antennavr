@@ -4,7 +4,7 @@
 
 const BOT_USERNAME = "cwappgame_bot";
 const WEBAPP_NAME = "cwgame";
-const APP_VERSION = "20261117.323";
+const APP_VERSION = "20261117.322";
 
 // URL della Web App di Google Apps Script per la validazione identità (Letto dinamicamente da Firebase Config)
 let VALIDATION_SERVER_URL = window.VALIDATION_SERVER_URL || "";
@@ -3178,6 +3178,14 @@ window.startCustomContestSession = async function() {
     window.currentCustomContestSettings = settings;
     window.charsCurrentErrors = 0; // Reset contatore errori per le sfide a caratteri
     window.isSinglePlayer = true;
+
+    // PARAMETRI E REGOLE RIGOROSAMENTE IDENTICI ED UGUALI PER TUTTI I TELEGRAFISTI
+    window.isFixedSpeed = false;
+    window.isEasyMode = false;
+    window.isSpeakMode = false;
+    window.isVoiceInputMode = false;
+    window.charSpaceWpm = 0;
+    window.wordSpaceMult = 1.0;
 
     window.currentWpm = window.baseWpm = window.peakWpm = Number(settings.wpm) || 20;
     window.requestedWordCount = Number(settings.words) || 20;

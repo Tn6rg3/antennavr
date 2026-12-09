@@ -587,7 +587,9 @@ window.calculateGamePoints = function(currentMode, currentWord, userWord, wpm, r
     const safeReactionMs = Math.max(0, Number(reactionMs) || 0);
     const safeLevDist = Math.max(0, Number(levDist) || 0);
 
-    if (currentMode === 'chars') {
+    const effectiveMode = (currentMode === 'chars' || (currentMode === 'custom_contest' && window.currentCustomContestSettings?.mode === 'chars')) ? 'chars' : currentMode;
+
+    if (effectiveMode === 'chars') {
         if (typedStr === realStr && realStr.length > 0) { 
             points = Math.max(100, Math.floor(1000 - (safeReactionMs / 2))); 
             scoreColor = "#4caf50"; 

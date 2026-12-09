@@ -2577,14 +2577,22 @@ window.handleWordSubmission = function(userWord, exactKeypressTimestamp = null) 
         if (currentWpm > peakWpm) peakWpm = currentWpm;
     } else if (window.currentMode === 'chars' || (window.currentMode === 'custom_contest' && window.currentCustomContestSettings?.mode === 'chars')) {
         if (levDist === 0 && !usedReplay) {
-            if (!isFixedSpeed) {
-                const wpmStepSelect = document.getElementById('charsWpmStepSelect');
-                const stepVal = parseFloat(localStorage.getItem('cwgame_pref_chars_wpm_step') || wpmStepSelect?.value || "1");
-                if (!isNaN(stepVal) && stepVal > 0) {
-                    currentWpm += stepVal;
-                    currentWpm = Math.round(currentWpm * 10) / 10;
-                    window.currentWpm = currentWpm;
+            let stepVal = 1.0;
+            if (window.currentMode === 'custom_contest') {
+                // Nelle Sfide Speciali l'incremento WPM e IDENTICO E UGUALE PER TUTTI I PARTECIPANTI (+1.0 WPM per carattere corretto)
+                stepVal = 1.0;
+            } else {
+                if (!isFixedSpeed) {
+                    const wpmStepSelect = document.getElementById('charsWpmStepSelect');
+                    stepVal = parseFloat(localStorage.getItem('cwgame_pref_chars_wpm_step') || wpmStepSelect?.value || "1");
+                } else {
+                    stepVal = 0;
                 }
+            }
+            if (!isNaN(stepVal) && stepVal > 0) {
+                currentWpm += stepVal;
+                currentWpm = Math.round(currentWpm * 10) / 10;
+                window.currentWpm = currentWpm;
             }
             if (currentWpm > peakWpm) peakWpm = currentWpm;
             window.peakWpm = peakWpm;

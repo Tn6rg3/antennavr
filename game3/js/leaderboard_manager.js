@@ -1041,13 +1041,9 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
 
                         let realWpm = attWpm || Number(p.peakWpm || p.wpm || p.finalWpm || 0);
 
-                        // SE IL DATO ERA RIMASTO BLOCCATO O SOVRASCRITTO AL VALORE BASE, RICALCOLIAMO DAI CARATTERI CORRETTI (SENZA LIMITI ARTIFICIALI)
-                        if ((realWpm <= baseWpm || realWpm === 60) && isCharsMode && Number(p.score) > 0) {
-                            const charsCount = Math.round(Number(p.score) / 100);
-                            realWpm = Math.max(baseWpm, baseWpm + charsCount);
+                        if (!realWpm || realWpm <= 0) {
+                            realWpm = baseWpm;
                         }
-
-                        if (!realWpm || realWpm <= 0) realWpm = baseWpm;
 
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;
