@@ -677,11 +677,6 @@ window.fetchAndRenderDailyChallengeLeaderboard = function(requestedOffset = 0) {
     });
 };
 
-        html += `</tbody></table>`;
-        container.innerHTML = html;
-    });
-};
-
 window.fetchAndRenderMonthlyLeaderboard = function(mode) {
     const container = els.leaderboardContainer;
     if (!container) return;
