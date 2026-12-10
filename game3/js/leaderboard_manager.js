@@ -1064,6 +1064,15 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                         let realWpm = attWpm || Number(p.peakWpm || p.wpm || p.finalWpm || 0);
                         if (!realWpm || realWpm <= 0) realWpm = baseWpm;
 
+                        // RICALCOLO AUTOMATICO PER I PUNTEGGI PASSATI IN CARATTERI SINGOLI (Se details mancanti o vecchio sistema)
+                        if (isCharsMode && Number(p.score) > 0) {
+                            if (recalcScore === Number(p.score)) {
+                                const estimatedChars = Math.max(1, Math.round(Number(p.score) / 600));
+                                const avgWpm = Math.max(baseWpm, Math.round((baseWpm + realWpm) / 2));
+                                recalcScore = Math.round(estimatedChars * avgWpm * 10);
+                            }
+                        }
+
                         p.score = recalcScore;
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;

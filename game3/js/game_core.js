@@ -1573,6 +1573,7 @@ window.finishGame = async function() {
                     wpm: finalPeakWpm,
                     peakWpm: finalPeakWpm,
                     finalWpm: finalPeakWpm,
+                    matchDetailsArray: matchDetailsArray,
                     ts: Date.now()
                 }).catch(() => {});
 
