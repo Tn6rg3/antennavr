@@ -575,19 +575,19 @@ window.fetchAndRenderDailyChallengeLeaderboard = function(requestedOffset = 0) {
     const hasNext = requestedOffset > 0;
 
     const prevBtn = hasPrev
-        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset + 1})" title="Giorno Precedente" style="background:none; border:1px solid var(--link-color); color:var(--link-color); font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">◀️ Passata</button>`
+        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset + 1})" title="Giorno Precedente" style="background:none; border:1px solid #e040fb; color:#e040fb; font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">◀️ Passata</button>`
         : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">◀️ Passata</button>`;
 
     const nextBtn = hasNext
-        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset - 1})" title="Giorno Successivo" style="background:none; border:1px solid var(--link-color); color:var(--link-color); font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">Recente ▶️</button>`
+        ? `<button onclick="window.fetchAndRenderDailyChallengeLeaderboard(${requestedOffset - 1})" title="Giorno Successivo" style="background:none; border:1px solid #e040fb; color:#e040fb; font-size:0.85em; cursor:pointer; padding:3px 8px; border-radius:6px; font-weight:bold; white-space:nowrap;">Recente ▶️</button>`
         : `<button disabled style="background:none; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.2); font-size:0.85em; padding:3px 8px; border-radius:6px; white-space:nowrap;">Recente ▶️</button>`;
 
     let htmlHeader = `
-        <div style="background:rgba(0,188,212,0.12); padding:10px 12px; border-radius:10px; border:1px solid var(--link-color); margin-bottom:12px; text-align:center;">
+        <div style="background:rgba(224,64,251,0.12); padding:10px 12px; border-radius:10px; border:1px solid #e040fb; margin-bottom:12px; text-align:center;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <div>${prevBtn}</div>
                 <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">
-                    <b style="color:var(--link-color); font-size:1.02em;">📅 Sfida Giornaliera Classica</b><br>
+                    <b style="color:#e040fb; font-size:1.02em;">📅 Sfida Giornaliera Classica</b><br>
                     <small style="color:var(--hint-color); font-size:0.85em; font-weight:bold;">📅 Data: ${dateStr} ${requestedOffset === 0 ? '(Oggi)' : ''}</small>
                 </div>
                 <div>${nextBtn}</div>
@@ -620,7 +620,7 @@ window.fetchAndRenderDailyChallengeLeaderboard = function(requestedOffset = 0) {
         let html = htmlHeader + `
             <table class="leaderboard-table" style="width:100%; border-collapse:collapse; font-size:0.85em;">
                 <thead>
-                    <tr style="border-bottom:2px solid var(--link-color); text-align:left;">
+                    <tr style="border-bottom:2px solid #e040fb; text-align:left;">
                         <th style="padding:6px;">#</th>
                         <th style="padding:6px;">Telegrafista</th>
                         <th style="padding:6px; text-align:right;">Punteggio</th>
@@ -648,10 +648,10 @@ window.fetchAndRenderDailyChallengeLeaderboard = function(requestedOffset = 0) {
             const realQsosBadge = (p.realQsos && Number(p.realQsos) > 0) ? `<span style="font-size:0.75em; color:#00bcd4; font-weight:bold; margin-left:4px;" title="QSO Reali effettuati in radio oggi">[📻 ${p.realQsos} QSO]</span>` : "";
 
             html += `
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${isMe ? 'background:rgba(0,188,212,0.18); font-weight:bold;' : ''}">
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${isMe ? 'background:rgba(224,64,251,0.18); font-weight:bold;' : ''}">
                     <td style="padding:8px 6px;">${medal}</td>
                     <td style="padding:8px 6px;">${name} ${realQsosBadge} ${commentBtn}</td>
-                    <td style="padding:8px 6px; text-align:right; color:#00ffcc;"><b>${score} pt</b></td>
+                    <td style="padding:8px 6px; text-align:right; color:#e040fb;"><b>${score} pt</b></td>
                     <td style="padding:8px 6px; text-align:right;">${wpm} WPM</td>
                 </tr>
             `;
