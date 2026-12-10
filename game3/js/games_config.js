@@ -591,7 +591,17 @@ window.calculateGamePoints = function(currentMode, currentWord, userWord, wpm, r
 
     if (effectiveMode === 'chars') {
         if (typedStr === realStr && realStr.length > 0) { 
-            points = Math.max(100, Math.floor(1000 - (safeReactionMs / 2))); 
+            // Punti base direttamente proporzionali alla velocità WPM corrente del carattere (es. 20 WPM = 200 pt, 50 WPM = 500 pt, 80 WPM = 800 pt)
+            const baseCharPoints = safeWpm * 10;
+            let timeMultiplier = 1.0;
+
+            if (safeReactionMs > 0 && safeReactionMs < 1000) {
+                timeMultiplier = 1.15;
+            } else if (safeReactionMs > 2500) {
+                timeMultiplier = 0.85;
+            }
+
+            points = Math.max(50, Math.round(baseCharPoints * timeMultiplier));
             scoreColor = "#4caf50"; 
         } else { 
             points = 0; 
