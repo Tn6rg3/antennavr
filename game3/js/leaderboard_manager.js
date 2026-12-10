@@ -1029,44 +1029,55 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
                         return;
                     }
 
-                    // RECUPERO DAL TENTATIVO ORIGINALE DELL'UTENTE PER ESTRARRE IL PICCO WPM EFFETTIVO
+                    // RECUPERO DAL TENTATIVO ORIGINALE DELL'UTENTE PER RICALCOLARE PUNTEGGIO E WPM REALI
                     const prom = db.ref(`users/${p.id}/custom_contest_attempts/${contestDate}/${contestId}`).once('value').then(attSnap => {
                         let attWpm = 0;
+                        let recalcScore = Number(p.score || 0);
+
                         if (attSnap.exists() && attSnap.val()) {
                             const att = attSnap.val();
-                            if (att.matchDetailsArray && Array.isArray(att.matchDetailsArray) && att.matchDetailsArray.length > 0) {
-                                attWpm = Math.max(...att.matchDetailsArray.map(m => Number(m.wpm || 0)));
-                            } else if (att.matchDetails && Array.isArray(att.matchDetails) && att.matchDetails.length > 0) {
-                                attWpm = Math.max(...att.matchDetails.map(m => Number(m.wpm || 0)));
+                            const details = (att.matchDetailsArray && Array.isArray(att.matchDetailsArray)) ? att.matchDetailsArray : ((att.matchDetails && Array.isArray(att.matchDetails)) ? att.matchDetails : null);
+
+                            if (details && details.length > 0) {
+                                attWpm = Math.max(...details.map(m => Number(m.wpm || 0)));
+                                if (isCharsMode) {
+                                    let sumPoints = 0;
+                                    details.forEach(item => {
+                                        if (item && item.correct) {
+                                            const itemWpm = Math.max(5, Number(item.wpm || attWpm || baseWpm));
+                                            const reactionMs = Number(item.ms || item.reactionMs || 0);
+                                            let mult = 1.0;
+                                            if (reactionMs > 0 && reactionMs < 1000) mult = 1.15;
+                                            else if (reactionMs > 2500) mult = 0.85;
+                                            sumPoints += Math.max(50, Math.round(itemWpm * 10 * mult));
+                                        }
+                                    });
+                                    if (sumPoints > 0) recalcScore = sumPoints;
+                                }
                             }
+
                             if (!attWpm || attWpm <= 0) {
                                 attWpm = Number(att.peakWpm || att.wpm || att.finalWpm || 0);
                             }
                         }
 
                         let realWpm = attWpm || Number(p.peakWpm || p.wpm || p.finalWpm || 0);
+                        if (!realWpm || realWpm <= 0) realWpm = baseWpm;
 
-                        if (!realWpm || realWpm <= 0) {
-                            realWpm = baseWpm;
-                        }
-
+                        p.score = recalcScore;
                         p.wpm = realWpm;
                         p.peakWpm = realWpm;
 
-                        // Aggiorniamo il nodo su Firebase se il WPM differisce da quello registrato
-                        if (p.wpm !== Number(child.val().wpm)) {
-                            db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
-                                wpm: realWpm,
-                                peakWpm: realWpm
-                            }).catch(() => {});
-                        }
+                        // Aggiorniamo il nodo su Firebase con i punteggi ed i WPM ricalcolati
+                        db.ref(`leaderboard/custom_contests/${contestId}/${contestDate}/${child.key}`).update({
+                            score: recalcScore,
+                            wpm: realWpm,
+                            peakWpm: realWpm
+                        }).catch(() => {});
 
                         return p;
                     }).catch(() => {
-                        let realWpm = Number(p.peakWpm || p.wpm || baseWpm);
-                        if (realWpm > 70 || realWpm <= 0) realWpm = baseWpm;
-                        p.wpm = realWpm;
-                        p.peakWpm = realWpm;
+                        p.wpm = Number(p.peakWpm || p.wpm || baseWpm);
                         return p;
                     });
 
