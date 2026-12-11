@@ -610,6 +610,14 @@ window.startCourseSessionSequence = function() {
         if (window.courseData.current_day_session.remaining_seconds > 0) {
             window.courseData.current_day_session.remaining_seconds--;
             window.updateCourseTimerUI();
+
+            // Heartbeat ogni 5 secondi per notificare la presenza attiva ai Tutor
+            if (window.courseData.current_day_session.remaining_seconds % 5 === 0 && db && window.myId) {
+                db.ref(`courseActiveEnrollments/${window.myId}`).update({
+                    roomCode: roomCode,
+                    lastActive: firebase.database.ServerValue.TIMESTAMP
+                }).catch(() => {});
+            }
         }
 
         if (window.courseSessionPauseDuration > 0 && Date.now() >= window.courseSessionNextPauseTs) {

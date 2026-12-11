@@ -183,7 +183,11 @@ window.renderTutorPanel = function() {
             };
             rightDiv.appendChild(penaltySpan);
 
-            if (enroll.roomCode) {
+            const nowTs = Date.now();
+            const lastActiveTs = Number(enroll.lastActive || enroll.ts || enroll.lastSeen || 0);
+            const isLiveActive = !!enroll.roomCode && (lastActiveTs > 0) && ((nowTs - lastActiveTs) < 35000);
+
+            if (isLiveActive) {
                 const liveBadge = document.createElement('span');
                 liveBadge.className = 'live-badge';
                 liveBadge.style.cssText = "background:#f44336; color:white; padding:1px 6px; border-radius:4px; font-size:0.7em; cursor:pointer; animation:pulse 1s infinite; display:flex; align-items:center; gap:3px;";
@@ -193,6 +197,9 @@ window.renderTutorPanel = function() {
                     window.watchSpecificRoom(enroll.roomCode, studentName);
                 };
                 rightDiv.appendChild(liveBadge);
+            } else if (enroll.roomCode && !isLiveActive) {
+                // Se la stanza era rimasta bloccata ed il corsista non e piu attivo, puliamo la stanza storta su Firebase
+                db.ref(`courseActiveEnrollments/${uid}`).update({ roomCode: null }).catch(() => {});
             }
 
             topDiv.appendChild(nameB);
@@ -1158,9 +1165,15 @@ window.actualStartCourseGame = function() {
         window.startCourseSessionSequence();
     }
 
-    // 2. Registrazione stanza per i Tutor su Firebase in sottofondo
+    // 2. Registrazione stanza per i Tutor su Firebase in sottofondo con heartbeat e onDisconnect
     if (db && window.myId) {
-        db.ref(`courseActiveEnrollments/${window.myId}`).update({ roomCode: roomCode }).catch(() => {});
+        const enrollRef = db.ref(`courseActiveEnrollments/${window.myId}`);
+        enrollRef.update({
+            roomCode: roomCode,
+            lastActive: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+        enrollRef.child('roomCode').onDisconnect().remove();
+
         db.ref('rooms/' + roomCode).set({
             status: 'playing', type: 'single', mode: 'course', wpm: currentWpm, tone: 600,
             createdAt: firebase.database.ServerValue.TIMESTAMP, hostId: window.myId
