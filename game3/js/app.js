@@ -4,7 +4,7 @@
 
 const BOT_USERNAME = "cwappgame_bot";
 const WEBAPP_NAME = "cwgame";
-const APP_VERSION = "20261117.324";
+const APP_VERSION = "20261117.322";
 
 // URL della Web App di Google Apps Script per la validazione identità (Letto dinamicamente da Firebase Config)
 let VALIDATION_SERVER_URL = window.VALIDATION_SERVER_URL || "";
@@ -1315,7 +1315,35 @@ window.initMandatoryAliasHandlers = function() {
             window.initMandatoryAliasHandlers();
         }
 
-        // --- MONITORAGGIO INATTIVITÀ ---
+        // --- MONITORAGGIO INATTIVITÀ E FIX TASTIERA iOS (iPhone 11 / Safari) ---
+        window.initIosKeyboardFocusFix = function() {
+            const gameArea = document.getElementById('gameArea');
+            const input = document.getElementById('permanentGameInput');
+            const inputArea = document.getElementById('gameInputArea');
+
+            const focusInputDirectly = () => {
+                if (typeof window.unlockIosAudioSpeaker === 'function') {
+                    window.unlockIosAudioSpeaker();
+                }
+                if (!input) return;
+                if (typeof gameRunning !== 'undefined' && gameRunning) {
+                    input.disabled = false;
+                    if (document.activeElement !== input) {
+                        input.focus();
+                    }
+                }
+            };
+
+            [gameArea, inputArea, input].forEach(el => {
+                if (el) {
+                    ['click', 'touchstart'].forEach(evt => {
+                        el.addEventListener(evt, focusInputDirectly, { passive: true });
+                    });
+                }
+            });
+        };
+        window.initIosKeyboardFocusFix();
+
         const updateActivity = () => { lastActivityTs = Date.now(); };
         ['mousedown', 'keydown', 'touchstart', 'input'].forEach(evt => window.addEventListener(evt, updateActivity));
 

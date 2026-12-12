@@ -109,6 +109,22 @@ window.showScreen = function(screenId) {
     document.querySelectorAll('.screen').forEach(el => el.classList.remove('active-screen'));
     if (els[screenId]) els[screenId].classList.add('active-screen');
 
+    // Sblocco Speaker iOS & Focus Immediato per Tastiera Mobile
+    if (screenId === 'gameArea') {
+        if (typeof window.unlockIosAudioSpeaker === 'function') {
+            window.unlockIosAudioSpeaker();
+        }
+        const input = els.permanentGameInput || document.getElementById('permanentGameInput');
+        if (input) {
+            input.disabled = false;
+            setTimeout(() => {
+                if (typeof gameRunning !== 'undefined' && gameRunning && input) {
+                    input.focus();
+                }
+            }, 100);
+        }
+    }
+
     if (typeof hideChat === 'function') hideChat();
     if (els.matchDetailsModal) els.matchDetailsModal.style.display = 'none';
 

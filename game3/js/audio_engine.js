@@ -16,6 +16,42 @@ window.preGainRemote = null;
 
 window.morsePlayToken = 0;
 window.btKeepAliveOsc = null;
+window.iosSpeakerUnlocked = false;
+
+window.unlockIosAudioSpeaker = function() {
+    if (window.iosSpeakerUnlocked) return;
+
+    try {
+        if (window.audioCtx && window.audioCtx.state === 'suspended') {
+            window.audioCtx.resume();
+        }
+
+        // Dummy silent audio track per forzare la categoria Playback su iOS (Speaker attivo anche in modalità Silenzioso)
+        const silentWav = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAARKwAAESsAAAABAAgAZGF0YQAAAAA=";
+        const dummyAudio = new Audio();
+        dummyAudio.src = silentWav;
+        dummyAudio.setAttribute('playsinline', 'true');
+        dummyAudio.setAttribute('webkit-playsinline', 'true');
+
+        const playPromise = dummyAudio.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                window.iosSpeakerUnlocked = true;
+                console.log("iOS Audio: Speaker sbloccato con successo (Playback Mode)");
+            }).catch(() => {});
+        }
+    } catch(e) {}
+};
+
+// Colleghiamo lo sblocco speaker ed il resume al primo tocco/click dell'utente
+if (typeof window !== 'undefined') {
+    ['touchstart', 'touchend', 'click', 'mousedown', 'keydown'].forEach(evt => {
+        window.addEventListener(evt, () => {
+            window.resumeAudioContext();
+            window.unlockIosAudioSpeaker();
+        }, { passive: true });
+    });
+}
 
 window.resumeAudioContext = function() {
     try {
