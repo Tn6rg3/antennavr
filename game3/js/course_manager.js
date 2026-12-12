@@ -272,27 +272,42 @@ window.checkStudentAutomaticExpulsion = function(uid, cData) {
     // Se l'utente è un Tutor, non viene soggetto ad espulsione come corsista
     if (cData.role === 'tutor') return false;
 
-    // Data di partenza per il calcolo delle lezioni saltate:
-    // Usa l'ultimo controllo di inattività, altrimenti l'ultima sessione svolta, altrimenti la data di iscrizione
-    const lastCheckStr = cData.progress && cData.progress.last_inactivity_check_date;
-    const lastSessionStr = cData.progress && cData.progress.last_session_date;
-    const enrollStr = cData.enrollment_date;
-
-    const startStr = lastCheckStr || lastSessionStr || enrollStr;
-    if (!startStr) return false;
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const todayStr = today.toISOString().split('T')[0];
 
-    const startDate = new Date(startStr);
-    startDate.setHours(0, 0, 0, 0);
+    const lastCheckStr = cData.progress && cData.progress.last_inactivity_check_date;
+    const lastSessionStr = cData.progress && cData.progress.last_session_date;
+    const enrollStr = cData.enrollment_date;
 
-    // Se il controllo è già stato fatto per la giornata odierna, saltiamo
-    if (lastCheckStr === todayStr) return false;
+    // Se l'utente ha svolto la lezione oggi o ieri, non c'è alcuna inattività!
+    if (lastSessionStr === todayStr) {
+        if (lastCheckStr !== todayStr) {
+            db.ref("users/" + uid + "/course/progress").update({ last_inactivity_check_date: todayStr }).catch(() => {});
+            if (cData.progress) cData.progress.last_inactivity_check_date = todayStr;
+        }
+        return false;
+    }
 
+    const refDateStr = lastSessionStr || enrollStr || lastCheckStr;
+    if (!refDateStr) return false;
+
+    const refDate = new Date(refDateStr);
+    refDate.setHours(0, 0, 0, 0);
+
+    // Periodo di grazia iniziale: almeno 3 giorni pieni di tolleranza dopo l'iscrizione o l'ultima sessione
+    const daysDiff = Math.floor((today - refDate) / (1000 * 60 * 60 * 24));
+    if (daysDiff <= 3) {
+        if (lastCheckStr !== todayStr) {
+            db.ref("users/" + uid + "/course/progress").update({ last_inactivity_check_date: todayStr }).catch(() => {});
+            if (cData.progress) cData.progress.last_inactivity_check_date = todayStr;
+        }
+        return false;
+    }
+
+    // Conteggio effettivo dei soli giorni lavorativi (escludendo i giorni REST)
     let missedTrainingDays = 0;
-    let tempDate = new Date(startDate);
+    let tempDate = new Date(refDate);
     tempDate.setDate(tempDate.getDate() + 1);
 
     while (tempDate < today) {
@@ -304,9 +319,12 @@ window.checkStudentAutomaticExpulsion = function(uid, cData) {
         tempDate.setDate(tempDate.getDate() + 1);
     }
 
-    if (missedTrainingDays > 0) {
-        const baseReminders = (cData.progress && cData.progress.reminders_count) || 0;
-        const currentReminders = baseReminders + missedTrainingDays;
+    // 1 richiamo ogni 3 giorni lavorativi consecutivi saltati (3 giorni = 1 richiamo, 6 giorni = 2 richiami, 9 giorni = 3 richiami)
+    const calculatedReminders = Math.min(3, Math.floor(missedTrainingDays / 3));
+    const baseReminders = (cData.progress && cData.progress.reminders_count) || 0;
+
+    if (calculatedReminders > baseReminders) {
+        const currentReminders = calculatedReminders;
 
         if (currentReminders >= 3) {
             console.log("Course: Auto-expelling inactive student " + uid + " (Reminders: " + currentReminders + ")");
@@ -314,12 +332,11 @@ window.checkStudentAutomaticExpulsion = function(uid, cData) {
                 active_plan: false,
                 "progress/reminders_count": 3,
                 "progress/last_inactivity_check_date": todayStr,
-                expelled_reason: "Accumulati 3 richiami per inattività e lezioni saltate (3/3)"
+                expelled_reason: "Accumulati 3 richiami per prolungata inattività e lezioni saltate (3/3)"
             });
             db.ref("courseActiveEnrollments/" + uid).remove();
             return true;
         } else {
-            // Aggiorna i nuovi richiami e registra la data dell'ultimo controllo su Firebase
             db.ref("users/" + uid + "/course/progress").update({
                 reminders_count: currentReminders,
                 last_inactivity_check_date: todayStr
@@ -330,7 +347,6 @@ window.checkStudentAutomaticExpulsion = function(uid, cData) {
             }
         }
     } else {
-        // Se nessun giorno lavorativo è stato saltato, registriamo comunque la data di controllo odierna su Firebase
         db.ref("users/" + uid + "/course/progress").update({
             last_inactivity_check_date: todayStr
         });

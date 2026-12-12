@@ -1057,7 +1057,7 @@ window.finishCourseSession = function() {
         }
     }
 
-    // 6. GIORNI CONSECUTIVI E RICHIAMI
+    // 6. GIORNI CONSECUTIVI E RIMOZIONE DI 1 RICHIAMO AD OGNI LEZIONE COMPLETATA
     const today = new Date().toISOString().split('T')[0];
     if (p.last_session_date) {
         const diff = Math.floor((new Date(today) - new Date(p.last_session_date)) / (1000 * 60 * 60 * 24));
@@ -1067,12 +1067,13 @@ window.finishCourseSession = function() {
         p.consecutive_days = 1;
     }
 
-    if (p.consecutive_days % 2 === 0 && p.reminders_count > 0) {
-        p.reminders_count--;
-        if (typeof showToast === 'function') showToast("Richiamo rimosso!");
+    if (p.reminders_count && p.reminders_count > 0) {
+        p.reminders_count = Math.max(0, p.reminders_count - 1);
+        if (typeof showToast === 'function') showToast("🧹 Richiamo rimosso per lezione completata!");
     }
 
     p.last_session_date = today;
+    p.last_inactivity_check_date = today;
     window.courseData.current_day_session = null;
     window.saveCourseState();
 
