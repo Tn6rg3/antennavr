@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Tapis Roulant - Controllo Passo (min/km)</title>
+  <title>YouTube Run Sync - Calibrazione Velocità Video</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -15,143 +15,83 @@
       flex-direction: column;
       align-items: center;
     }
-    .container {
-      width: 100%;
-      max-width: 720px;
-    }
+    .container { width: 100%; max-width: 720px; }
     .warning-banner {
-      background: #b71c1c;
-      color: #fff;
-      padding: 12px;
-      border-radius: 6px;
-      margin-bottom: 12px;
-      font-size: 13px;
-      display: none;
+      background: #b71c1c; color: #fff; padding: 10px; border-radius: 6px;
+      margin-bottom: 12px; font-size: 13px; display: none;
     }
-    .input-group {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
+    .input-group { display: flex; gap: 8px; margin-bottom: 12px; }
+    input[type="text"], input[type="number"] {
+      padding: 10px; border-radius: 6px; border: 1px solid #333;
+      background: #1e1e1e; color: #fff; font-size: 14px;
     }
-    input[type="text"] {
-      flex: 1;
-      padding: 10px;
-      border-radius: 6px;
-      border: 1px solid #333;
-      background: #1e1e1e;
-      color: #fff;
-      font-size: 14px;
-    }
+    input[type="text"] { flex: 1; }
     button {
-      padding: 10px 16px;
-      border-radius: 6px;
-      border: none;
-      background: #ff0000;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
+      padding: 10px 14px; border-radius: 6px; border: none;
+      background: #333; color: white; font-weight: bold; cursor: pointer; font-size: 13px;
     }
+    button.primary { background: #ff0000; }
+    button.accent { background: #0277bd; }
     .video-wrapper {
-      position: relative;
-      padding-bottom: 56.25%;
-      height: 0;
-      background: #000;
-      border-radius: 8px;
-      overflow: hidden;
-      margin-bottom: 16px;
+      position: relative; padding-bottom: 56.25%; height: 0;
+      background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 14px;
     }
     .video-wrapper iframe, .video-wrapper div {
-      position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     }
     .dashboard {
-      background: #1e1e1e;
-      padding: 16px;
-      border-radius: 8px;
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 16px;
+      background: #1e1e1e; padding: 14px; border-radius: 8px;
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px;
     }
-    .stat-box {
-      background: #282828;
-      padding: 12px 8px;
-      border-radius: 6px;
-      text-align: center;
+    .stat-box { background: #282828; padding: 10px 6px; border-radius: 6px; text-align: center; }
+    .stat-value { font-size: 22px; font-weight: bold; color: #00e676; }
+    .stat-value.blue { color: #40c4ff; }
+    .stat-label { font-size: 11px; color: #aaa; text-transform: uppercase; margin-top: 4px; }
+    .card {
+      background: #1e1e1e; padding: 16px; border-radius: 8px;
+      display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px;
     }
-    .stat-value {
-      font-size: 24px;
-      font-weight: bold;
-      color: #00e676;
+    .card-title {
+      font-size: 14px; font-weight: bold; color: #40c4ff;
+      text-transform: uppercase; letter-spacing: 0.5px;
     }
-    .stat-label {
-      font-size: 11px;
-      color: #aaa;
-      text-transform: uppercase;
-      margin-top: 4px;
+    .row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px;
     }
-    .controls {
-      background: #1e1e1e;
-      padding: 16px;
-      border-radius: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .control-block {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .control-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 15px;
-    }
-    .pace-buttons {
-      display: flex;
-      gap: 8px;
-      justify-content: center;
-      margin-top: 4px;
-    }
-    .pace-buttons button {
-      background: #333;
-      flex: 1;
-      padding: 12px;
-      font-size: 15px;
-    }
-    input[type="range"] {
-      width: 100%;
-      height: 8px;
-      cursor: pointer;
-    }
+    .pace-buttons { display: flex; gap: 8px; margin-top: 4px; }
+    .pace-buttons button { flex: 1; padding: 12px; }
+    .pace-buttons button.faster { background: #1b5e20; }
+    .pace-buttons button.slower { background: #4e342e; }
+    input[type="range"] { width: 100%; height: 8px; cursor: pointer; }
   </style>
 </head>
 <body>
 
 <div class="container">
   <div id="protocolWarning" class="warning-banner">
-    <strong>Attenzione:</strong> Hai aperto il file direttamente dalla memoria locale (<code>file://</code>). YouTube blocca il player se non viene aperto tramite un server locale (<code>http://localhost</code>) o un link <code>https://</code>.
+    <strong>Nota:</strong> Apri questo file tramite <code>http://localhost</code> o <code>https://</code> affinché il player YouTube funzioni senza errori.
   </div>
 
+  <!-- Caricamento Video -->
   <div class="input-group">
     <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="https://www.youtube.com/watch?v=M7lc1UVf-VE">
-    <button onclick="loadVideo()">Carica</button>
+    <button class="primary" onclick="loadVideo()">Carica</button>
   </div>
 
+  <!-- Player YouTube -->
   <div class="video-wrapper">
     <div id="player"></div>
   </div>
 
+  <!-- Telemetria Confronto -->
   <div class="dashboard">
     <div class="stat-box">
-      <div class="stat-value" id="paceDisplay">5:30</div>
-      <div class="stat-label">Passo (min/km)</div>
+      <div class="stat-value blue" id="videoRealPaceDisplay">5:30</div>
+      <div class="stat-label">Passo Video (1.0x)</div>
     </div>
     <div class="stat-box">
-      <div class="stat-value" id="speedDisplay">10.9</div>
-      <div class="stat-label">Equiv. km/h</div>
+      <div class="stat-value" id="runnerPaceDisplay">5:30</div>
+      <div class="stat-label">Tuo Passo (min/km)</div>
     </div>
     <div class="stat-box">
       <div class="stat-value" id="rateDisplay">1.00x</div>
@@ -159,30 +99,50 @@
     </div>
   </div>
 
-  <div class="controls">
-    <div class="control-block">
-      <div class="control-header">
-        <span>Il tuo passo sul Tapis Roulant:</span>
-        <strong style="color:#00e676; font-size:18px;" id="currentPaceLabel">5:30 min/km</strong>
-      </div>
-      <input type="range" id="currentPaceSec" min="180" max="600" step="5" value="330" oninput="updateTargetFromUI()">
-      
-      <div class="pace-buttons">
-        <button onclick="adjustPace(-15)">-15s</button>
-        <button onclick="adjustPace(-5)">-5s</button>
-        <button onclick="adjustPace(5)">+5s</button>
-        <button onclick="adjustPace(15)">+15s</button>
+  <!-- SEZIONE 1: Calibrazione Velocità Reale di chi ha girato il video -->
+  <div class="card">
+    <div class="card-title">1. Velocità di chi ha registrato il video</div>
+    
+    <!-- Metodo A: Calcolo automatico da km del percorso e durata reale del video -->
+    <div class="row">
+      <span>Distanza percorso nel video (km):</span>
+      <div style="display:flex; gap:6px;">
+        <input type="number" id="videoDistanceKm" step="0.1" min="0.1" placeholder="es. 10" style="width:85px;">
+        <button class="accent" onclick="calcFromVideoDuration()">Calcola da Durata</button>
       </div>
     </div>
+    <div style="font-size:12px; color:#aaa;" id="videoDurationInfo">
+      Durata video rilevata: --:--
+    </div>
 
-    <hr style="border: 0; border-top: 1px solid #333; margin: 0;">
+    <hr style="border:0; border-top:1px solid #333; margin:2px 0;">
 
-    <div class="control-block">
-      <div class="control-header">
-        <span>Passo originale del video (1.00x):</span>
-        <strong id="basePaceLabel">5:30 min/km</strong>
+    <!-- Metodo B: Inserimento diretto se indicato nel titolo del video -->
+    <div class="row">
+      <span>Oppure imposta passo video diretto:</span>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <input type="number" id="videoMins" min="2" max="15" value="5" style="width:50px;" onchange="setVideoPaceFromInputs()">
+        <span>:</span>
+        <input type="number" id="videoSecs" min="0" max="59" step="5" value="30" style="width:55px;" onchange="setVideoPaceFromInputs()">
+        <span style="font-size:12px; color:#aaa;">min/km</span>
       </div>
-      <input type="range" id="basePaceSec" min="180" max="600" step="5" value="330" oninput="updateTargetFromUI()">
+    </div>
+  </div>
+
+  <!-- SEZIONE 2: Il tuo passo sul tapis roulant -->
+  <div class="card">
+    <div class="card-title" style="color:#00e676;">2. Il tuo passo sul Tapis Roulant</div>
+    <div class="row">
+      <span>Passo attuale:</span>
+      <strong style="color:#00e676; font-size:18px;" id="runnerPaceLabel">5:30 min/km (10.9 km/h)</strong>
+    </div>
+    <input type="range" id="runnerEffort" min="0" max="420" step="5" value="270" oninput="recalculateAll()">
+    
+    <div class="pace-buttons">
+      <button class="slower" onclick="adjustRunnerEffort(-15)">Più piano (+15s)</button>
+      <button class="slower" onclick="adjustRunnerEffort(-5)">+5s</button>
+      <button class="faster" onclick="adjustRunnerEffort(5)">-5s</button>
+      <button class="faster" onclick="adjustRunnerEffort(15)">Più veloce (-15s)</button>
     </div>
   </div>
 </div>
@@ -191,92 +151,119 @@
 
 <script>
   let player;
+  let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
-  // Mostra avviso se aperto con file://
   if (window.location.protocol === 'file:') {
     document.getElementById('protocolWarning').style.display = 'block';
   }
 
   function onYouTubeIframeAPIReady() {
-    const playerConfig = {
+    const config = {
       videoId: 'M7lc1UVf-VE',
-      playerVars: {
-        'playsinline': 1,
-        'rel': 0
-      },
+      playerVars: { 'playsinline': 1, 'rel': 0 },
       events: {
-        'onError': onPlayerError
+        'onReady': updateVideoDurationLabel,
+        'onStateChange': updateVideoDurationLabel
       }
     };
-
-    // Passa origin solo se http/https per evitare errori di configurazione
     if (window.location.protocol.startsWith('http')) {
-      playerConfig.playerVars.origin = window.location.origin;
+      config.playerVars.origin = window.location.origin;
     }
-
-    player = new YT.Player('player', playerConfig);
-  }
-
-  function onPlayerError(event) {
-    if (event.data === 101 || event.data === 150) {
-      alert("Il proprietario di questo video YouTube ha bloccato la riproduzione su siti esterni. Prova con un altro link.");
-    } else {
-      alert("Errore player YouTube (Codice: " + event.data + "). Assicurati di aprire la pagina tramite http://localhost o https:// e non come file locale.");
-    }
+    player = new YT.Player('player', config);
   }
 
   function loadVideo() {
     const url = document.getElementById('videoUrl').value;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-    const match = url.match(regExp);
+    const match = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
     if (match && match[2].length === 11) {
       player.loadVideoById(match[2]);
+      setTimeout(updateVideoDurationLabel, 1500);
     } else {
       alert("Link YouTube non valido.");
     }
   }
 
-  function formatPace(totalSeconds) {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return mins + ":" + (secs < 10 ? "0" : "") + secs;
+  function formatTime(totalSec) {
+    if (!totalSec || isNaN(totalSec)) return "--:--";
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = Math.round(totalSec % 60);
+    if (h > 0) {
+      return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+    return m + ":" + (s < 10 ? "0" : "") + s;
   }
 
-  function adjustPace(deltaSeconds) {
-    const slider = document.getElementById('currentPaceSec');
-    let newVal = parseInt(slider.value) + deltaSeconds;
-    newVal = Math.max(180, Math.min(600, newVal));
-    slider.value = newVal;
-    updateTargetFromUI();
+  function updateVideoDurationLabel() {
+    if (player && typeof player.getDuration === 'function') {
+      const dur = player.getDuration();
+      if (dur > 0) {
+        document.getElementById('videoDurationInfo').innerText =
+          "Durata video rilevata da YouTube: " + formatTime(dur) + " (" + Math.round(dur) + " sec)";
+      }
+    }
   }
 
-  function updateTargetFromUI() {
-    const currentSec = parseInt(document.getElementById('currentPaceSec').value);
-    const baseSec = parseInt(document.getElementById('basePaceSec').value);
+  // Calcola il passo reale del videomaker dividendo la durata esatta del video per i km del percorso
+  function calcFromVideoDuration() {
+    if (!player || typeof player.getDuration !== 'function') return;
+    const durationSec = player.getDuration();
+    const distKm = parseFloat(document.getElementById('videoDistanceKm').value);
 
-    const formattedCurrent = formatPace(currentSec);
-    const formattedBase = formatPace(baseSec);
-    const kmh = (3600 / currentSec).toFixed(1);
+    if (!durationSec || durationSec <= 0) {
+      alert("Avvia un attimo il video affinché YouTube carichi la durata totale.");
+      return;
+    }
+    if (!distKm || distKm <= 0) {
+      alert("Inserisci i chilometri del percorso del video.");
+      return;
+    }
 
-    document.getElementById('currentPaceLabel').innerText = formattedCurrent + " min/km";
-    document.getElementById('basePaceLabel').innerText = formattedBase + " min/km";
-    document.getElementById('paceDisplay').innerText = formattedCurrent;
-    document.getElementById('speedDisplay').innerText = kmh;
+    videoBaseSecondsPerKm = Math.round(durationSec / distKm);
+    const mins = Math.floor(videoBaseSecondsPerKm / 60);
+    const secs = videoBaseSecondsPerKm % 60;
 
-    let rawRate = baseSec / currentSec;
+    document.getElementById('videoMins').value = mins;
+    document.getElementById('videoSecs').value = secs;
+    recalculateAll();
+  }
+
+  function setVideoPaceFromInputs() {
+    const mins = parseInt(document.getElementById('videoMins').value) || 5;
+    const secs = parseInt(document.getElementById('videoSecs').value) || 0;
+    videoBaseSecondsPerKm = (mins * 60) + secs;
+    recalculateAll();
+  }
+
+  function adjustRunnerEffort(delta) {
+    const slider = document.getElementById('runnerEffort');
+    let val = parseInt(slider.value) + delta;
+    slider.value = Math.max(0, Math.min(420, val));
+    recalculateAll();
+  }
+
+  function recalculateAll() {
+    const runnerSec = 600 - parseInt(document.getElementById('runnerEffort').value);
+    const runnerKmh = (3600 / runnerSec).toFixed(1);
+
+    document.getElementById('videoRealPaceDisplay').innerText = formatTime(videoBaseSecondsPerKm);
+    document.getElementById('runnerPaceDisplay').innerText = formatTime(runnerSec);
+    document.getElementById('runnerPaceLabel').innerText = formatTime(runnerSec) + " min/km (" + runnerKmh + " km/h)";
+
+    // Rapporto realistico: Passo Reale Videomaker / Tuo Passo
+    const rawRate = videoBaseSecondsPerKm / runnerSec;
     targetRate = Math.max(0.25, Math.min(2.0, rawRate));
   }
 
+  // Transizione fluida
   setInterval(() => {
     if (!player || typeof player.setPlaybackRate !== 'function') return;
-
     const diff = targetRate - currentAppliedRate;
     if (Math.abs(diff) > 0.01) {
       currentAppliedRate += diff * 0.35;
       const steppedRate = Math.round(currentAppliedRate * 20) / 20;
-      
       if (player.getPlaybackRate() !== steppedRate) {
         player.setPlaybackRate(steppedRate);
       }
@@ -284,7 +271,7 @@
     }
   }, 250);
 
-  updateTargetFromUI();
+  recalculateAll();
 </script>
 
 </body>
