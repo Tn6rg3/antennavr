@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Run Sync - Tratto A-B & Calibrazione</title>
+  <title>YouTube Run Sync - Elenco Percorsi & Tratto A-B</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -20,7 +20,7 @@
       background: #b71c1c; color: #fff; padding: 10px; border-radius: 6px;
       margin-bottom: 12px; font-size: 13px; display: none;
     }
-    .input-group { display: flex; gap: 8px; margin-bottom: 12px; }
+    .input-group { display: flex; gap: 8px; margin-bottom: 10px; }
     input[type="text"], input[type="number"] {
       padding: 10px; border-radius: 6px; border: 1px solid #333;
       background: #1e1e1e; color: #fff; font-size: 14px;
@@ -33,6 +33,7 @@
     button:active { opacity: 0.85; }
     button.primary { background: #ff0000; }
     button.accent { background: #0277bd; }
+    button.save-btn { background: #2e7d32; }
     button.recalibrate { background: #ef6c00; width: 100%; padding: 11px; }
     .video-wrapper {
       position: relative; padding-bottom: 56.25%; height: 0;
@@ -82,6 +83,27 @@
     .pace-buttons button.faster { background: #1b5e20; }
     .pace-buttons button.slower { background: #4e342e; }
     input[type="range"] { width: 100%; height: 8px; cursor: pointer; }
+
+    /* Elenco Percorsi Salvati */
+    .saved-list {
+      display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;
+    }
+    .saved-item {
+      background: #262626; border: 1px solid #333; border-radius: 6px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    }
+    .saved-item:hover { border-color: #00e676; background: #2c2c2c; }
+    .saved-item.active { border-color: #00e676; background: #1f2e24; }
+    .saved-info { flex: 1; min-width: 0; }
+    .saved-name {
+      font-weight: bold; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .saved-meta { font-size: 11px; color: #aaa; margin-top: 3px; }
+    .del-btn {
+      background: #444; color: #ff8a80; padding: 6px 10px; font-size: 12px; flex-shrink: 0;
+    }
+    .del-btn:hover { background: #b71c1c; color: #fff; }
   </style>
 </head>
 <body>
@@ -122,6 +144,16 @@
     </div>
   </div>
 
+  <!-- SEZIONE 0: Elenco Percorsi Salvati -->
+  <div class="card">
+    <div class="card-title" style="color:#ce93d8;">📋 I tuoi Percorsi Salvati</div>
+    <div class="input-group" style="margin-bottom:0;">
+      <input type="text" id="routeNameInput" placeholder="Nome percorso (lascia vuoto per usare il titolo YouTube)...">
+      <button class="save-btn" onclick="saveCurrentRoute()">+ Salva attuale</button>
+    </div>
+    <div id="savedList" class="saved-list"></div>
+  </div>
+
   <!-- SEZIONE 1: Cursore Video e Marcatori Inizio (A) / Fine (B) -->
   <div class="card">
     <div class="card-title" style="color:#ffab40;">1. Seleziona Tratto Corsa nel Video (Start A → Fine B)</div>
@@ -131,20 +163,17 @@
       <span style="color:#aaa; font-size:12px;">Totale video: <span id="totalVideoDurLabel">--:--</span></span>
     </div>
 
-    <!-- Cursore per scorrere il video -->
     <input type="range" id="videoScrubber" min="0" max="100" step="1" value="0"
       onmousedown="isScrubbing=true" ontouchstart="isScrubbing=true"
       oninput="onScrubInput(this.value)"
       onchange="onScrubEnd(this.value)">
 
-    <!-- Pulsanti A / B -->
     <div class="ab-buttons">
       <button class="btn-a" onclick="markPointA()">📍 Segna Inizio (A)</button>
       <button class="btn-b" onclick="markPointB()">🏁 Segna Fine (B)</button>
       <button onclick="resetAB()" title="Ripristina intero video">Reset</button>
     </div>
 
-    <!-- Riepilogo tratto A-B -->
     <div class="ab-summary">
       <div>
         <strong>A:</strong> <span id="pointALabel">0:00</span> &nbsp;→&nbsp;
@@ -210,6 +239,7 @@
 
 <script>
   let player;
+  let currentVideoId = 'M7lc1UVf-VE';
   let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
   let videoOriginalDuration = 0;
   let pointA = 0;
@@ -218,13 +248,16 @@
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
+  // Elenco percorsi salvati in localStorage
+  let savedRoutes = JSON.parse(localStorage.getItem('yt_run_routes') || '[]');
+
   if (window.location.protocol === 'file:') {
     document.getElementById('protocolWarning').style.display = 'block';
   }
 
   function onYouTubeIframeAPIReady() {
     const config = {
-      videoId: 'M7lc1UVf-VE',
+      videoId: currentVideoId,
       playerVars: { 'playsinline': 1, 'rel': 0 },
       events: {
         'onReady': initVideoMetrics,
@@ -237,18 +270,126 @@
     player = new YT.Player('player', config);
   }
 
-  function loadVideo() {
-    const url = document.getElementById('videoUrl').value;
+  function extractVideoId(url) {
     const match = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
-    if (match && match[2].length === 11) {
+    return (match && match[2].length === 11) ? match[2] : null;
+  }
+
+  function loadVideo() {
+    const url = document.getElementById('videoUrl').value.trim();
+    const vid = extractVideoId(url);
+    if (vid) {
+      currentVideoId = vid;
       videoOriginalDuration = 0;
       pointA = 0;
       pointB = 0;
-      player.loadVideoById(match[2]);
+      player.loadVideoById(vid);
+      renderSavedList();
       setTimeout(initVideoMetrics, 1500);
     } else {
       alert("Link YouTube non valido.");
     }
+  }
+
+  // Salva il video attuale (con nome, tratto A-B, km e passo) nell'elenco
+  function saveCurrentRoute() {
+    const url = document.getElementById('videoUrl').value.trim();
+    const vid = extractVideoId(url) || currentVideoId;
+    if (!vid) {
+      alert("Carica prima un link YouTube valido.");
+      return;
+    }
+
+    let customName = document.getElementById('routeNameInput').value.trim();
+    if (!customName && player && typeof player.getVideoData === 'function') {
+      const data = player.getVideoData();
+      if (data && data.title) customName = data.title;
+    }
+    if (!customName) customName = "Percorso " + vid;
+
+    const routeObj = {
+      id: Date.now(),
+      videoId: vid,
+      url: "https://www.youtube.com/watch?v=" + vid,
+      name: customName,
+      pointA: pointA,
+      pointB: pointB,
+      distanceKm: document.getElementById('videoDistanceKm').value || '',
+      baseSecPerKm: videoBaseSecondsPerKm
+    };
+
+    // Se esiste già lo stesso videoId, lo aggiorna invece di duplicarlo
+    const existingIdx = savedRoutes.findIndex(r => r.videoId === vid && r.name === customName);
+    if (existingIdx >= 0) {
+      savedRoutes[existingIdx] = routeObj;
+    } else {
+      savedRoutes.unshift(routeObj);
+    }
+
+    localStorage.setItem('yt_run_routes', JSON.stringify(savedRoutes));
+    document.getElementById('routeNameInput').value = '';
+    renderSavedList();
+  }
+
+  // Richiama un percorso dall'elenco
+  function loadSavedRoute(id) {
+    const route = savedRoutes.find(r => r.id === id);
+    if (!route) return;
+
+    currentVideoId = route.videoId;
+    document.getElementById('videoUrl').value = route.url;
+    document.getElementById('videoDistanceKm').value = route.distanceKm || '';
+    videoBaseSecondsPerKm = route.baseSecPerKm || 330;
+    pointA = route.pointA || 0;
+    pointB = route.pointB || 0;
+    videoOriginalDuration = 0;
+
+    syncVideoPaceInputs();
+    recalculateAll();
+    updateABDisplay();
+
+    if (player && typeof player.loadVideoById === 'function') {
+      player.loadVideoById({
+        videoId: route.videoId,
+        startSeconds: pointA
+      });
+    }
+    renderSavedList();
+    setTimeout(initVideoMetrics, 1500);
+  }
+
+  function deleteSavedRoute(e, id) {
+    e.stopPropagation();
+    savedRoutes = savedRoutes.filter(r => r.id !== id);
+    localStorage.setItem('yt_run_routes', JSON.stringify(savedRoutes));
+    renderSavedList();
+  }
+
+  function renderSavedList() {
+    const listDiv = document.getElementById('savedList');
+    if (savedRoutes.length === 0) {
+      listDiv.innerHTML = `<div style="font-size:12px; color:#888; text-align:center; padding:6px;">Nessun percorso salvato. Carica un link e premi "+ Salva attuale".</div>`;
+      return;
+    }
+
+    listDiv.innerHTML = '';
+    savedRoutes.forEach(route => {
+      const item = document.createElement('div');
+      item.className = 'saved-item' + (route.videoId === currentVideoId ? ' active' : '');
+      item.onclick = () => loadSavedRoute(route.id);
+
+      const kmText = route.distanceKm ? `${route.distanceKm} km • ` : '';
+      const abText = (route.pointB > route.pointA) ? ` • Tratto ${formatTime(route.pointA)}-${formatTime(route.pointB)}` : '';
+
+      item.innerHTML = `
+        <div class="saved-info">
+          <div class="saved-name">${route.name}</div>
+          <div class="saved-meta">${kmText}Passo video: ${formatTime(route.baseSecPerKm)}/km${abText}</div>
+        </div>
+        <button class="del-btn" onclick="deleteSavedRoute(event, ${route.id})" title="Rimuovi">✕</button>
+      `;
+      listDiv.appendChild(item);
+    });
   }
 
   function formatTime(totalSec) {
@@ -272,7 +413,7 @@
       document.getElementById('videoScrubber').max = Math.floor(dur);
       document.getElementById('totalVideoDurLabel').innerText = formatTime(dur);
 
-      if (isNewVideo || pointB === 0 || pointB > dur) {
+      if ((isNewVideo && pointB === 0) || pointB > dur) {
         pointB = dur;
       }
       updateABDisplay();
@@ -292,7 +433,6 @@
     updateRecalculatedTotalTime();
   }
 
-  // Controllo cursore (scrubber)
   function onScrubInput(val) {
     isScrubbing = true;
     document.getElementById('scrubberTimeLabel').innerText = formatTime(parseFloat(val));
@@ -425,11 +565,9 @@
     updateRecalculatedTotalTime();
   }
 
-  // Loop aggiornamento fluido velocità + sincronizzazione cursore video
   setInterval(() => {
     if (!player) return;
 
-    // Aggiorna velocità fluida
     if (typeof player.setPlaybackRate === 'function') {
       const diff = targetRate - currentAppliedRate;
       if (Math.abs(diff) > 0.01) {
@@ -442,7 +580,6 @@
       }
     }
 
-    // Aggiorna posizione cursore se non lo stai trascinando
     if (!isScrubbing && typeof player.getCurrentTime === 'function') {
       const cur = player.getCurrentTime();
       if (cur >= 0 && videoOriginalDuration > 0) {
@@ -453,6 +590,7 @@
   }, 250);
 
   recalculateAll();
+  renderSavedList();
 </script>
 
 </body>
