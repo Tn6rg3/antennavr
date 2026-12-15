@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Run Sync - Calibrazione Velocità Video</title>
+  <title>YouTube Run Sync - Calibrazione & Tempo Ricalcolato</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -32,6 +32,7 @@
     }
     button.primary { background: #ff0000; }
     button.accent { background: #0277bd; }
+    button.recalibrate { background: #ef6c00; width: 100%; padding: 11px; }
     .video-wrapper {
       position: relative; padding-bottom: 56.25%; height: 0;
       background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 14px;
@@ -41,11 +42,15 @@
     }
     .dashboard {
       background: #1e1e1e; padding: 14px; border-radius: 8px;
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px;
+    }
+    @media (min-width: 560px) {
+      .dashboard { grid-template-columns: repeat(4, 1fr); }
     }
     .stat-box { background: #282828; padding: 10px 6px; border-radius: 6px; text-align: center; }
-    .stat-value { font-size: 22px; font-weight: bold; color: #00e676; }
+    .stat-value { font-size: 21px; font-weight: bold; color: #00e676; }
     .stat-value.blue { color: #40c4ff; }
+    .stat-value.orange { color: #ffab40; }
     .stat-label { font-size: 11px; color: #aaa; text-transform: uppercase; margin-top: 4px; }
     .card {
       background: #1e1e1e; padding: 16px; border-radius: 8px;
@@ -57,6 +62,7 @@
     }
     .row {
       display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px;
+      flex-wrap: wrap;
     }
     .pace-buttons { display: flex; gap: 8px; margin-top: 4px; }
     .pace-buttons button { flex: 1; padding: 12px; }
@@ -74,7 +80,7 @@
 
   <!-- Caricamento Video -->
   <div class="input-group">
-    <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="https://www.youtube.com/watch?v=M7lc1UVf-VE">
+    <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="https://www.youtube.com/watch?v=M7lc1UVf-VE" onkeydown="if(event.key==='Enter') loadVideo()">
     <button class="primary" onclick="loadVideo()">Carica</button>
   </div>
 
@@ -97,13 +103,16 @@
       <div class="stat-value" id="rateDisplay">1.00x</div>
       <div class="stat-label">Velocità Video</div>
     </div>
+    <div class="stat-box">
+      <div class="stat-value orange" id="recalculatedTimeDisplay">--:--</div>
+      <div class="stat-label">Tempo Totale Reale</div>
+    </div>
   </div>
 
   <!-- SEZIONE 1: Calibrazione Velocità Reale di chi ha girato il video -->
   <div class="card">
     <div class="card-title">1. Velocità di chi ha registrato il video</div>
     
-    <!-- Metodo A: Calcolo automatico da km del percorso e durata reale del video -->
     <div class="row">
       <span>Distanza percorso nel video (km):</span>
       <div style="display:flex; gap:6px;">
@@ -112,12 +121,11 @@
       </div>
     </div>
     <div style="font-size:12px; color:#aaa;" id="videoDurationInfo">
-      Durata video rilevata: --:--
+      Durata originale video: --:--
     </div>
 
     <hr style="border:0; border-top:1px solid #333; margin:2px 0;">
 
-    <!-- Metodo B: Inserimento diretto se indicato nel titolo del video -->
     <div class="row">
       <span>Oppure imposta passo video diretto:</span>
       <div style="display:flex; align-items:center; gap:4px;">
@@ -126,6 +134,12 @@
         <input type="number" id="videoSecs" min="0" max="59" step="5" value="30" style="width:55px;" onchange="setVideoPaceFromInputs()">
         <span style="font-size:12px; color:#aaa;">min/km</span>
       </div>
+    </div>
+
+    <!-- Pulsante Ricalibrazione -->
+    <div style="display:flex; gap:8px; margin-top:4px;">
+      <button class="recalibrate" onclick="recalibrateVideoPace()">🔄 Ricalibra Passo Video</button>
+      <button style="background:#37474f; width:100%; padding:11px;" onclick="matchVideoToCurrentPace()">Allinea 1.0x al mio passo</button>
     </div>
   </div>
 
@@ -152,6 +166,7 @@
 <script>
   let player;
   let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
+  let videoOriginalDuration = 0;
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
@@ -178,6 +193,7 @@
     const url = document.getElementById('videoUrl').value;
     const match = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
     if (match && match[2].length === 11) {
+      videoOriginalDuration = 0;
       player.loadVideoById(match[2]);
       setTimeout(updateVideoDurationLabel, 1500);
     } else {
@@ -186,7 +202,7 @@
   }
 
   function formatTime(totalSec) {
-    if (!totalSec || isNaN(totalSec)) return "--:--";
+    if (!totalSec || isNaN(totalSec) || !isFinite(totalSec)) return "--:--";
     const h = Math.floor(totalSec / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
     const s = Math.round(totalSec % 60);
@@ -200,19 +216,30 @@
     if (player && typeof player.getDuration === 'function') {
       const dur = player.getDuration();
       if (dur > 0) {
+        videoOriginalDuration = dur;
         document.getElementById('videoDurationInfo').innerText =
-          "Durata video rilevata da YouTube: " + formatTime(dur) + " (" + Math.round(dur) + " sec)";
+          "Durata originale video (1.00x): " + formatTime(dur);
+        updateRecalculatedTotalTime();
       }
     }
   }
 
-  // Calcola il passo reale del videomaker dividendo la durata esatta del video per i km del percorso
+  function updateRecalculatedTotalTime() {
+    if (videoOriginalDuration > 0 && targetRate > 0) {
+      // Tempo reale = durata originale divisa per la velocità di riproduzione
+      const effectiveRate = Math.round(targetRate * 20) / 20;
+      const newTotalSec = videoOriginalDuration / effectiveRate;
+      document.getElementById('recalculatedTimeDisplay').innerText = formatTime(newTotalSec);
+    } else {
+      document.getElementById('recalculatedTimeDisplay').innerText = "--:--";
+    }
+  }
+
   function calcFromVideoDuration() {
-    if (!player || typeof player.getDuration !== 'function') return;
-    const durationSec = player.getDuration();
+    updateVideoDurationLabel();
     const distKm = parseFloat(document.getElementById('videoDistanceKm').value);
 
-    if (!durationSec || durationSec <= 0) {
+    if (!videoOriginalDuration || videoOriginalDuration <= 0) {
       alert("Avvia un attimo il video affinché YouTube carichi la durata totale.");
       return;
     }
@@ -221,13 +248,36 @@
       return;
     }
 
-    videoBaseSecondsPerKm = Math.round(durationSec / distKm);
-    const mins = Math.floor(videoBaseSecondsPerKm / 60);
-    const secs = videoBaseSecondsPerKm % 60;
-
-    document.getElementById('videoMins').value = mins;
-    document.getElementById('videoSecs').value = secs;
+    videoBaseSecondsPerKm = Math.round(videoOriginalDuration / distKm);
+    syncVideoPaceInputs();
     recalculateAll();
+  }
+
+  // Pulsante Ricalibra: rilegge durata e aggiorna da km (se inseriti) o dai campi min/sec
+  function recalibrateVideoPace() {
+    updateVideoDurationLabel();
+    const distKm = parseFloat(document.getElementById('videoDistanceKm').value);
+
+    if (distKm > 0 && videoOriginalDuration > 0) {
+      videoBaseSecondsPerKm = Math.round(videoOriginalDuration / distKm);
+      syncVideoPaceInputs();
+    } else {
+      setVideoPaceFromInputs();
+    }
+    recalculateAll();
+  }
+
+  // Imposta il passo base 1.0x del video uguale al tuo passo attuale sul tapis roulant
+  function matchVideoToCurrentPace() {
+    const runnerSec = 600 - parseInt(document.getElementById('runnerEffort').value);
+    videoBaseSecondsPerKm = runnerSec;
+    syncVideoPaceInputs();
+    recalculateAll();
+  }
+
+  function syncVideoPaceInputs() {
+    document.getElementById('videoMins').value = Math.floor(videoBaseSecondsPerKm / 60);
+    document.getElementById('videoSecs').value = videoBaseSecondsPerKm % 60;
   }
 
   function setVideoPaceFromInputs() {
@@ -252,12 +302,11 @@
     document.getElementById('runnerPaceDisplay').innerText = formatTime(runnerSec);
     document.getElementById('runnerPaceLabel').innerText = formatTime(runnerSec) + " min/km (" + runnerKmh + " km/h)";
 
-    // Rapporto realistico: Passo Reale Videomaker / Tuo Passo
     const rawRate = videoBaseSecondsPerKm / runnerSec;
     targetRate = Math.max(0.25, Math.min(2.0, rawRate));
+    updateRecalculatedTotalTime();
   }
 
-  // Transizione fluida
   setInterval(() => {
     if (!player || typeof player.setPlaybackRate !== 'function') return;
     const diff = targetRate - currentAppliedRate;
