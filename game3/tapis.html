@@ -37,15 +37,18 @@
     button.recalibrate { background: #ef6c00; width: 100%; padding: 11px; }
     .video-wrapper {
       position: relative; padding-bottom: 56.25%; height: 0;
-      background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 12px;
+      background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 8px;
       border: 1px solid #2a2a2a;
     }
-    .video-wrapper iframe, .video-wrapper #player {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    .video-wrapper iframe {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;
     }
     .video-placeholder {
       position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
       color: #777; font-size: 14px; text-align: center; padding: 20px;
+    }
+    .status-line {
+      font-size: 12px; color: #aaa; text-align: center; margin-bottom: 12px; min-height: 16px;
     }
     .dashboard {
       background: #1e1e1e; padding: 14px; border-radius: 8px;
@@ -116,10 +119,10 @@
 
 <div class="container">
   <div id="protocolWarning" class="warning-banner">
-    <strong>Nota:</strong> Apri questo file tramite <code>http://localhost</code> o <code>https://</code> affinché il player YouTube funzioni senza errori.
+    <strong>Nota:</strong> Hai aperto il file in locale (<code>file://</code>). Se YouTube mostra un errore nel riquadro video, aprilo tramite <code>http://localhost</code> o <code>https://</code>.
   </div>
 
-  <!-- Caricamento Video (vuoto di default) -->
+  <!-- Caricamento Video -->
   <div class="input-group">
     <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="" onkeydown="if(event.key==='Enter') loadVideo()">
     <button class="primary" onclick="loadVideo()">Carica</button>
@@ -130,8 +133,8 @@
     <div class="video-placeholder" id="videoPlaceholder">
       Incolla un link YouTube qui sopra o seleziona un percorso salvato
     </div>
-    <div id="player"></div>
   </div>
+  <div class="status-line" id="statusLine"></div>
 
   <!-- Telemetria Confronto -->
   <div class="dashboard">
@@ -157,7 +160,7 @@
   <div class="card">
     <div class="card-title" style="color:#ce93d8;">📋 I tuoi Percorsi Salvati</div>
     <div class="input-group" style="margin-bottom:0;">
-      <input type="text" id="routeNameInput" placeholder="Nome percorso (lascia vuoto per titolo YouTube automatico)...">
+      <input type="text" id="routeNameInput" placeholder="Nome percorso (lascia vuoto per titolo automatico)...">
       <button class="save-btn" id="saveBtn" onclick="saveCurrentRoute()">+ Salva attuale</button>
     </div>
     <div id="savedList" class="saved-list"></div>
@@ -248,12 +251,9 @@
 
 <script>
   let player = null;
-  let ytApiReady = false;
   let playerReady = false;
-  let pendingVideo = null;
-
   let currentVideoId = '';
-  let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
+  let videoBaseSecondsPerKm = 330;
   let videoOriginalDuration = 0;
   let pointA = 0;
   let pointB = 0;
@@ -261,77 +261,27 @@
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
-  let savedRoutes = JSON.parse(localStorage.getItem('yt_run_routes') || '[]');
+  let savedRoutes = [];
+  try {
+    savedRoutes = JSON.parse(localStorage.getItem('yt_run_routes') || '[]');
+    if (!Array.isArray(savedRoutes)) savedRoutes = [];
+  } catch (_) {
+    savedRoutes = [];
+  }
 
   if (window.location.protocol === 'file:') {
     document.getElementById('protocolWarning').style.display = 'block';
   }
 
+  function setStatus(msg) {
+    document.getElementById('statusLine').textContent = msg;
+  }
+
   function onYouTubeIframeAPIReady() {
-    ytApiReady = true;
-    if (pendingVideo) {
-      createPlayer(pendingVideo.vid, pendingVideo.startSec);
-      pendingVideo = null;
-    }
-  }
-
-  function createPlayer(vid, startSec = 0) {
-    const placeholder = document.getElementById('videoPlaceholder');
-    if (placeholder) placeholder.style.display = 'none';
-
-    if (player && typeof player.destroy === 'function') {
-      try { player.destroy(); } catch (_) {}
-      player = null;
-      playerReady = false;
-    }
-
-    // Ricrea il contenitore pulito per evitare conflitti con vecchi iframe
-    const wrapper = document.getElementById('videoWrapper');
-    let playerDiv = document.getElementById('player');
-    if (!playerDiv) {
-      playerDiv = document.createElement('div');
-      playerDiv.id = 'player';
-      wrapper.appendChild(playerDiv);
-    }
-
-    const config = {
-      videoId: vid,
-      playerVars: {
-        'playsinline': 1,
-        'rel': 0,
-        'autoplay': 1,
-        'start': Math.floor(startSec || 0)
-      },
-      events: {
-        'onReady': (e) => {
-          playerReady = true;
-          initVideoMetrics();
-          try { e.target.playVideo(); } catch (_) {}
-        },
-        'onStateChange': initVideoMetrics
-      }
-    };
-    if (window.location.protocol.startsWith('http')) {
-      config.playerVars.origin = window.location.origin;
-    }
-
-    player = new YT.Player('player', config);
-  }
-
-  function playVideoInPlayer(vid, startSec = 0) {
-    currentVideoId = vid;
-    videoOriginalDuration = 0;
-
-    if (player && playerReady && typeof player.loadVideoById === 'function') {
-      player.loadVideoById({
-        videoId: vid,
-        startSeconds: Math.floor(startSec || 0)
-      });
-      setTimeout(initVideoMetrics, 1500);
-    } else if (ytApiReady) {
-      createPlayer(vid, startSec);
-    } else {
-      pendingVideo = { vid, startSec };
+    // Se un iframe è già stato inserito prima che le API finissero di caricare, collegalo ora
+    const existingIframe = document.getElementById('yt-iframe');
+    if (existingIframe && !player) {
+      attachYTApiToIframe();
     }
   }
 
@@ -356,7 +306,87 @@
     return fallback ? fallback[1] : null;
   }
 
+  // Crea direttamente l'iframe YouTube così il video si apre sempre subito
+  function playVideoInPlayer(vid, startSec = 0) {
+    if (!vid) return;
+    currentVideoId = vid;
+    videoOriginalDuration = 0;
+    playerReady = false;
+
+    if (player && typeof player.destroy === 'function') {
+      try { player.destroy(); } catch (_) {}
+    }
+    player = null;
+
+    const wrapper = document.getElementById('videoWrapper');
+    wrapper.innerHTML = '';
+
+    const originParam = window.location.protocol.startsWith('http')
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : '';
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'yt-iframe';
+    iframe.src = `https://www.youtube.com/embed/${vid}?enablejsapi=1&playsinline=1&rel=0&start=${Math.floor(startSec || 0)}${originParam}`;
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+    iframe.allowFullscreen = true;
+    wrapper.appendChild(iframe);
+
+    setStatus('Video caricato. Premi Play se non parte in automatico.');
+
+    if (window.YT && window.YT.Player) {
+      attachYTApiToIframe();
+    }
+  }
+
+  function attachYTApiToIframe() {
+    if (!document.getElementById('yt-iframe')) return;
+    player = new YT.Player('yt-iframe', {
+      events: {
+        'onReady': () => {
+          playerReady = true;
+          initVideoMetrics();
+          setStatus('Controllo velocità pronto.');
+        },
+        'onStateChange': () => {
+          initVideoMetrics();
+          syncTitleFromPlayer();
+        },
+        'onError': (e) => {
+          if (e.data === 101 || e.data === 150) {
+            setStatus('Errore: questo video blocca la riproduzione esterna.');
+          } else {
+            setStatus('Errore player YouTube (Codice ' + e.data + ').');
+          }
+        }
+      }
+    });
+  }
+
+  // Se il percorso salvato aveva un nome generico, lo aggiorna con il titolo reale appena parte il video
+  function syncTitleFromPlayer() {
+    if (!player || typeof player.getVideoData !== 'function') return;
+    const data = player.getVideoData();
+    if (data && data.title && data.video_id) {
+      let changed = false;
+      savedRoutes.forEach(r => {
+        if (r.videoId === data.video_id && (!r.name || r.name.startsWith('Video '))) {
+          r.name = data.title;
+          changed = true;
+        }
+      });
+      if (changed) {
+        localStorage.setItem('yt_run_routes', JSON.stringify(savedRoutes));
+        renderSavedList();
+      }
+    }
+  }
+
   async function fetchVideoTitle(vid) {
+    if (player && typeof player.getVideoData === 'function') {
+      const data = player.getVideoData();
+      if (data && data.video_id === vid && data.title) return data.title;
+    }
     try {
       const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${vid}`);
       if (res.ok) {
@@ -364,11 +394,7 @@
         if (data && data.title) return data.title;
       }
     } catch (_) {}
-    if (player && typeof player.getVideoData === 'function') {
-      const data = player.getVideoData();
-      if (data && data.video_id === vid && data.title) return data.title;
-    }
-    return "Video YouTube (" + vid + ")";
+    return "Video " + vid;
   }
 
   function loadVideo() {
@@ -393,7 +419,7 @@
     }
 
     const btn = document.getElementById('saveBtn');
-    btn.innerText = "Salvataggio...";
+    btn.textContent = "Salvataggio...";
     btn.disabled = true;
 
     let customName = document.getElementById('routeNameInput').value.trim();
@@ -421,7 +447,7 @@
 
     localStorage.setItem('yt_run_routes', JSON.stringify(savedRoutes));
     document.getElementById('routeNameInput').value = '';
-    btn.innerText = "+ Salva attuale";
+    btn.textContent = "+ Salva attuale";
     btn.disabled = false;
     renderSavedList();
   }
@@ -430,7 +456,13 @@
     const route = savedRoutes.find(r => r.id === id);
     if (!route) return;
 
-    document.getElementById('videoUrl').value = route.url;
+    const vid = route.videoId || extractVideoId(route.url);
+    if (!vid) {
+      alert("Link salvato non valido, eliminalo e reinseriscilo.");
+      return;
+    }
+
+    document.getElementById('videoUrl').value = route.url || ("https://www.youtube.com/watch?v=" + vid);
     document.getElementById('videoDistanceKm').value = route.distanceKm || '';
     videoBaseSecondsPerKm = route.baseSecPerKm || 330;
     pointA = route.pointA || 0;
@@ -440,9 +472,8 @@
     recalculateAll();
     updateABDisplay();
 
-    playVideoInPlayer(route.videoId, pointA);
+    playVideoInPlayer(vid, pointA);
     renderSavedList();
-
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -466,8 +497,9 @@
     }
 
     savedRoutes.forEach(route => {
+      const vid = route.videoId || extractVideoId(route.url) || '';
       const item = document.createElement('div');
-      item.className = 'saved-item' + (route.videoId === currentVideoId ? ' active' : '');
+      item.className = 'saved-item' + (vid && vid === currentVideoId ? ' active' : '');
       item.addEventListener('click', () => loadSavedRoute(route.id));
 
       const info = document.createElement('div');
@@ -475,7 +507,7 @@
 
       const nameEl = document.createElement('div');
       nameEl.className = 'saved-name';
-      nameEl.textContent = route.name || ('Video ' + route.videoId);
+      nameEl.textContent = route.name || ('Video ' + vid);
 
       const metaEl = document.createElement('div');
       metaEl.className = 'saved-meta';
