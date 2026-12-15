@@ -86,7 +86,7 @@
 
     /* Elenco Percorsi Salvati */
     .saved-list {
-      display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto;
     }
     .saved-item {
       background: #262626; border: 1px solid #333; border-radius: 6px;
@@ -97,7 +97,8 @@
     .saved-item.active { border-color: #00e676; background: #1f2e24; }
     .saved-info { flex: 1; min-width: 0; }
     .saved-name {
-      font-weight: bold; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-weight: bold; font-size: 14px; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .saved-meta { font-size: 11px; color: #aaa; margin-top: 3px; }
     .del-btn {
@@ -148,8 +149,8 @@
   <div class="card">
     <div class="card-title" style="color:#ce93d8;">📋 I tuoi Percorsi Salvati</div>
     <div class="input-group" style="margin-bottom:0;">
-      <input type="text" id="routeNameInput" placeholder="Nome percorso (lascia vuoto per usare il titolo YouTube)...">
-      <button class="save-btn" onclick="saveCurrentRoute()">+ Salva attuale</button>
+      <input type="text" id="routeNameInput" placeholder="Nome percorso (lascia vuoto per titolo YouTube automatico)...">
+      <button class="save-btn" id="saveBtn" onclick="saveCurrentRoute()">+ Salva attuale</button>
     </div>
     <div id="savedList" class="saved-list"></div>
   </div>
@@ -238,7 +239,8 @@
 <script src="https://www.youtube.com/iframe_api"></script>
 
 <script>
-  let player;
+  let player = null;
+  let playerReady = false;
   let currentVideoId = 'M7lc1UVf-VE';
   let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
   let videoOriginalDuration = 0;
@@ -248,7 +250,6 @@
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
-  // Elenco percorsi salvati in localStorage
   let savedRoutes = JSON.parse(localStorage.getItem('yt_run_routes') || '[]');
 
   if (window.location.protocol === 'file:') {
@@ -260,7 +261,10 @@
       videoId: currentVideoId,
       playerVars: { 'playsinline': 1, 'rel': 0 },
       events: {
-        'onReady': initVideoMetrics,
+        'onReady': () => {
+          playerReady = true;
+          initVideoMetrics();
+        },
         'onStateChange': initVideoMetrics
       }
     };
@@ -270,42 +274,86 @@
     player = new YT.Player('player', config);
   }
 
+  // Riconosce tutti i formati di link YouTube (watch, youtu.be, shorts, live, embed, mobile)
   function extractVideoId(url) {
-    const match = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
-    return (match && match[2].length === 11) ? match[2] : null;
+    if (!url) return null;
+    url = url.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+    try {
+      const u = new URL(url);
+      if (u.hostname.includes('youtu.be')) {
+        const id = u.pathname.slice(1).split('/')[0];
+        if (id.length === 11) return id;
+      }
+      if (u.searchParams.has('v')) {
+        const id = u.searchParams.get('v');
+        if (id && id.length === 11) return id;
+      }
+      const pathMatch = u.pathname.match(/\/(embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})/);
+      if (pathMatch) return pathMatch[2];
+    } catch (_) {}
+    const fallback = url.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})(?:[?&/#]|$)/);
+    return fallback ? fallback[1] : null;
+  }
+
+  // Recupera il titolo reale del video da YouTube senza chiave API
+  async function fetchVideoTitle(vid) {
+    try {
+      const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${vid}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.title) return data.title;
+      }
+    } catch (_) {}
+    if (player && typeof player.getVideoData === 'function') {
+      const data = player.getVideoData();
+      if (data && data.video_id === vid && data.title) return data.title;
+    }
+    return "Video YouTube (" + vid + ")";
+  }
+
+  function playVideoInPlayer(vid, startSec = 0) {
+    currentVideoId = vid;
+    videoOriginalDuration = 0;
+    if (player && playerReady && typeof player.loadVideoById === 'function') {
+      player.loadVideoById(vid, startSec || 0);
+    } else if (window.YT && window.YT.Player) {
+      document.getElementById('player').innerHTML = '';
+      onYouTubeIframeAPIReady();
+    }
+    setTimeout(initVideoMetrics, 1500);
   }
 
   function loadVideo() {
     const url = document.getElementById('videoUrl').value.trim();
     const vid = extractVideoId(url);
     if (vid) {
-      currentVideoId = vid;
-      videoOriginalDuration = 0;
       pointA = 0;
       pointB = 0;
-      player.loadVideoById(vid);
+      playVideoInPlayer(vid, 0);
       renderSavedList();
-      setTimeout(initVideoMetrics, 1500);
     } else {
       alert("Link YouTube non valido.");
     }
   }
 
-  // Salva il video attuale (con nome, tratto A-B, km e passo) nell'elenco
-  function saveCurrentRoute() {
+  // Salva il video attuale nell'elenco recuperando il titolo reale se non inserito
+  async function saveCurrentRoute() {
     const url = document.getElementById('videoUrl').value.trim();
     const vid = extractVideoId(url) || currentVideoId;
     if (!vid) {
-      alert("Carica prima un link YouTube valido.");
+      alert("Incolla prima un link YouTube valido.");
       return;
     }
 
+    const btn = document.getElementById('saveBtn');
+    btn.innerText = "Salvataggio...";
+    btn.disabled = true;
+
     let customName = document.getElementById('routeNameInput').value.trim();
-    if (!customName && player && typeof player.getVideoData === 'function') {
-      const data = player.getVideoData();
-      if (data && data.title) customName = data.title;
+    if (!customName) {
+      customName = await fetchVideoTitle(vid);
     }
-    if (!customName) customName = "Percorso " + vid;
 
     const routeObj = {
       id: Date.now(),
@@ -318,8 +366,7 @@
       baseSecPerKm: videoBaseSecondsPerKm
     };
 
-    // Se esiste già lo stesso videoId, lo aggiorna invece di duplicarlo
-    const existingIdx = savedRoutes.findIndex(r => r.videoId === vid && r.name === customName);
+    const existingIdx = savedRoutes.findIndex(r => r.videoId === vid);
     if (existingIdx >= 0) {
       savedRoutes[existingIdx] = routeObj;
     } else {
@@ -328,34 +375,31 @@
 
     localStorage.setItem('yt_run_routes', JSON.stringify(savedRoutes));
     document.getElementById('routeNameInput').value = '';
+    btn.innerText = "+ Salva attuale";
+    btn.disabled = false;
     renderSavedList();
   }
 
-  // Richiama un percorso dall'elenco
+  // Richiama un percorso dall'elenco e apre subito il video nella pagina
   function loadSavedRoute(id) {
     const route = savedRoutes.find(r => r.id === id);
     if (!route) return;
 
-    currentVideoId = route.videoId;
     document.getElementById('videoUrl').value = route.url;
     document.getElementById('videoDistanceKm').value = route.distanceKm || '';
     videoBaseSecondsPerKm = route.baseSecPerKm || 330;
     pointA = route.pointA || 0;
     pointB = route.pointB || 0;
-    videoOriginalDuration = 0;
 
     syncVideoPaceInputs();
     recalculateAll();
     updateABDisplay();
 
-    if (player && typeof player.loadVideoById === 'function') {
-      player.loadVideoById({
-        videoId: route.videoId,
-        startSeconds: pointA
-      });
-    }
+    playVideoInPlayer(route.videoId, pointA);
     renderSavedList();
-    setTimeout(initVideoMetrics, 1500);
+
+    // Scorre in cima per mostrare subito il video caricato
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function deleteSavedRoute(e, id) {
@@ -367,27 +411,45 @@
 
   function renderSavedList() {
     const listDiv = document.getElementById('savedList');
+    listDiv.innerHTML = '';
+
     if (savedRoutes.length === 0) {
-      listDiv.innerHTML = `<div style="font-size:12px; color:#888; text-align:center; padding:6px;">Nessun percorso salvato. Carica un link e premi "+ Salva attuale".</div>`;
+      const empty = document.createElement('div');
+      empty.style.cssText = 'font-size:12px; color:#888; text-align:center; padding:6px;';
+      empty.textContent = 'Nessun percorso salvato. Incolla un link e premi "+ Salva attuale".';
+      listDiv.appendChild(empty);
       return;
     }
 
-    listDiv.innerHTML = '';
     savedRoutes.forEach(route => {
       const item = document.createElement('div');
       item.className = 'saved-item' + (route.videoId === currentVideoId ? ' active' : '');
-      item.onclick = () => loadSavedRoute(route.id);
+      item.addEventListener('click', () => loadSavedRoute(route.id));
 
+      const info = document.createElement('div');
+      info.className = 'saved-info';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'saved-name';
+      nameEl.textContent = route.name || ('Video ' + route.videoId);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'saved-meta';
       const kmText = route.distanceKm ? `${route.distanceKm} km • ` : '';
       const abText = (route.pointB > route.pointA) ? ` • Tratto ${formatTime(route.pointA)}-${formatTime(route.pointB)}` : '';
+      metaEl.textContent = `${kmText}Passo video: ${formatTime(route.baseSecPerKm)}/km${abText}`;
 
-      item.innerHTML = `
-        <div class="saved-info">
-          <div class="saved-name">${route.name}</div>
-          <div class="saved-meta">${kmText}Passo video: ${formatTime(route.baseSecPerKm)}/km${abText}</div>
-        </div>
-        <button class="del-btn" onclick="deleteSavedRoute(event, ${route.id})" title="Rimuovi">✕</button>
-      `;
+      info.appendChild(nameEl);
+      info.appendChild(metaEl);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Rimuovi';
+      delBtn.addEventListener('click', (e) => deleteSavedRoute(e, route.id));
+
+      item.appendChild(info);
+      item.appendChild(delBtn);
       listDiv.appendChild(item);
     });
   }
@@ -566,7 +628,7 @@
   }
 
   setInterval(() => {
-    if (!player) return;
+    if (!player || !playerReady) return;
 
     if (typeof player.setPlaybackRate === 'function') {
       const diff = targetRate - currentAppliedRate;
