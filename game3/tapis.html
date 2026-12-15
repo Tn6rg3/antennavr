@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Run Sync - Calibrazione & Tempo Ricalcolato</title>
+  <title>YouTube Run Sync - Tratto A-B & Calibrazione</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -30,12 +30,13 @@
       padding: 10px 14px; border-radius: 6px; border: none;
       background: #333; color: white; font-weight: bold; cursor: pointer; font-size: 13px;
     }
+    button:active { opacity: 0.85; }
     button.primary { background: #ff0000; }
     button.accent { background: #0277bd; }
     button.recalibrate { background: #ef6c00; width: 100%; padding: 11px; }
     .video-wrapper {
       position: relative; padding-bottom: 56.25%; height: 0;
-      background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 14px;
+      background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 12px;
     }
     .video-wrapper iframe, .video-wrapper div {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -63,6 +64,18 @@
     .row {
       display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px;
       flex-wrap: wrap;
+    }
+    .ab-buttons {
+      display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px;
+    }
+    .ab-buttons button.btn-a { background: #2e7d32; }
+    .ab-buttons button.btn-b { background: #c62828; }
+    .ab-summary {
+      background: #262626; padding: 10px; border-radius: 6px; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .jump-links span {
+      color: #40c4ff; cursor: pointer; text-decoration: underline; margin-left: 10px; font-size: 12px;
     }
     .pace-buttons { display: flex; gap: 8px; margin-top: 4px; }
     .pace-buttons button { flex: 1; padding: 12px; }
@@ -105,23 +118,56 @@
     </div>
     <div class="stat-box">
       <div class="stat-value orange" id="recalculatedTimeDisplay">--:--</div>
-      <div class="stat-label">Tempo Totale Reale</div>
+      <div class="stat-label">Tempo Tratto A-B</div>
     </div>
   </div>
 
-  <!-- SEZIONE 1: Calibrazione Velocità Reale di chi ha girato il video -->
+  <!-- SEZIONE 1: Cursore Video e Marcatori Inizio (A) / Fine (B) -->
   <div class="card">
-    <div class="card-title">1. Velocità di chi ha registrato il video</div>
+    <div class="card-title" style="color:#ffab40;">1. Seleziona Tratto Corsa nel Video (Start A → Fine B)</div>
     
     <div class="row">
-      <span>Distanza percorso nel video (km):</span>
-      <div style="display:flex; gap:6px;">
-        <input type="number" id="videoDistanceKm" step="0.1" min="0.1" placeholder="es. 10" style="width:85px;">
-        <button class="accent" onclick="calcFromVideoDuration()">Calcola da Durata</button>
+      <span>Posizione video: <strong id="scrubberTimeLabel">0:00</strong></span>
+      <span style="color:#aaa; font-size:12px;">Totale video: <span id="totalVideoDurLabel">--:--</span></span>
+    </div>
+
+    <!-- Cursore per scorrere il video -->
+    <input type="range" id="videoScrubber" min="0" max="100" step="1" value="0"
+      onmousedown="isScrubbing=true" ontouchstart="isScrubbing=true"
+      oninput="onScrubInput(this.value)"
+      onchange="onScrubEnd(this.value)">
+
+    <!-- Pulsanti A / B -->
+    <div class="ab-buttons">
+      <button class="btn-a" onclick="markPointA()">📍 Segna Inizio (A)</button>
+      <button class="btn-b" onclick="markPointB()">🏁 Segna Fine (B)</button>
+      <button onclick="resetAB()" title="Ripristina intero video">Reset</button>
+    </div>
+
+    <!-- Riepilogo tratto A-B -->
+    <div class="ab-summary">
+      <div>
+        <strong>A:</strong> <span id="pointALabel">0:00</span> &nbsp;→&nbsp;
+        <strong>B:</strong> <span id="pointBLabel">--:--</span>
+        &nbsp;|&nbsp; Durata tratto: <strong style="color:#ffab40;" id="segmentDurLabel">--:--</strong>
+      </div>
+      <div class="jump-links">
+        <span onclick="jumpTo(pointA)">Vai ad A</span>
+        <span onclick="jumpTo(pointB)">Vai a B</span>
       </div>
     </div>
-    <div style="font-size:12px; color:#aaa;" id="videoDurationInfo">
-      Durata originale video: --:--
+  </div>
+
+  <!-- SEZIONE 2: Calibrazione Velocità Reale sul tratto A-B -->
+  <div class="card">
+    <div class="card-title">2. Calibra Passo Reale del Video (su tratto A-B)</div>
+    
+    <div class="row">
+      <span>Distanza tratto A-B (km):</span>
+      <div style="display:flex; gap:6px;">
+        <input type="number" id="videoDistanceKm" step="0.1" min="0.1" placeholder="es. 10" style="width:85px;">
+        <button class="accent" onclick="calcFromSegment()">Calcola da A-B</button>
+      </div>
     </div>
 
     <hr style="border:0; border-top:1px solid #333; margin:2px 0;">
@@ -136,16 +182,15 @@
       </div>
     </div>
 
-    <!-- Pulsante Ricalibrazione -->
     <div style="display:flex; gap:8px; margin-top:4px;">
       <button class="recalibrate" onclick="recalibrateVideoPace()">🔄 Ricalibra Passo Video</button>
       <button style="background:#37474f; width:100%; padding:11px;" onclick="matchVideoToCurrentPace()">Allinea 1.0x al mio passo</button>
     </div>
   </div>
 
-  <!-- SEZIONE 2: Il tuo passo sul tapis roulant -->
+  <!-- SEZIONE 3: Il tuo passo sul tapis roulant -->
   <div class="card">
-    <div class="card-title" style="color:#00e676;">2. Il tuo passo sul Tapis Roulant</div>
+    <div class="card-title" style="color:#00e676;">3. Il tuo passo sul Tapis Roulant</div>
     <div class="row">
       <span>Passo attuale:</span>
       <strong style="color:#00e676; font-size:18px;" id="runnerPaceLabel">5:30 min/km (10.9 km/h)</strong>
@@ -167,6 +212,9 @@
   let player;
   let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
   let videoOriginalDuration = 0;
+  let pointA = 0;
+  let pointB = 0;
+  let isScrubbing = false;
   let targetRate = 1.0;
   let currentAppliedRate = 1.0;
 
@@ -179,8 +227,8 @@
       videoId: 'M7lc1UVf-VE',
       playerVars: { 'playsinline': 1, 'rel': 0 },
       events: {
-        'onReady': updateVideoDurationLabel,
-        'onStateChange': updateVideoDurationLabel
+        'onReady': initVideoMetrics,
+        'onStateChange': initVideoMetrics
       }
     };
     if (window.location.protocol.startsWith('http')) {
@@ -194,80 +242,150 @@
     const match = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
     if (match && match[2].length === 11) {
       videoOriginalDuration = 0;
+      pointA = 0;
+      pointB = 0;
       player.loadVideoById(match[2]);
-      setTimeout(updateVideoDurationLabel, 1500);
+      setTimeout(initVideoMetrics, 1500);
     } else {
       alert("Link YouTube non valido.");
     }
   }
 
   function formatTime(totalSec) {
-    if (!totalSec || isNaN(totalSec) || !isFinite(totalSec)) return "--:--";
+    if (totalSec === null || totalSec === undefined || isNaN(totalSec) || !isFinite(totalSec)) return "--:--";
+    totalSec = Math.max(0, Math.round(totalSec));
     const h = Math.floor(totalSec / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
-    const s = Math.round(totalSec % 60);
+    const s = totalSec % 60;
     if (h > 0) {
       return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
     }
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
 
-  function updateVideoDurationLabel() {
-    if (player && typeof player.getDuration === 'function') {
-      const dur = player.getDuration();
-      if (dur > 0) {
-        videoOriginalDuration = dur;
-        document.getElementById('videoDurationInfo').innerText =
-          "Durata originale video (1.00x): " + formatTime(dur);
-        updateRecalculatedTotalTime();
+  function initVideoMetrics() {
+    if (!player || typeof player.getDuration !== 'function') return;
+    const dur = player.getDuration();
+    if (dur > 0) {
+      const isNewVideo = (videoOriginalDuration === 0);
+      videoOriginalDuration = dur;
+      document.getElementById('videoScrubber').max = Math.floor(dur);
+      document.getElementById('totalVideoDurLabel').innerText = formatTime(dur);
+
+      if (isNewVideo || pointB === 0 || pointB > dur) {
+        pointB = dur;
       }
+      updateABDisplay();
+    }
+  }
+
+  function getSegmentDuration() {
+    if (pointB > pointA) return pointB - pointA;
+    return videoOriginalDuration;
+  }
+
+  function updateABDisplay() {
+    document.getElementById('pointALabel').innerText = formatTime(pointA);
+    document.getElementById('pointBLabel').innerText = pointB > 0 ? formatTime(pointB) : "--:--";
+    const segDur = getSegmentDuration();
+    document.getElementById('segmentDurLabel').innerText = segDur > 0 ? formatTime(segDur) : "--:--";
+    updateRecalculatedTotalTime();
+  }
+
+  // Controllo cursore (scrubber)
+  function onScrubInput(val) {
+    isScrubbing = true;
+    document.getElementById('scrubberTimeLabel').innerText = formatTime(parseFloat(val));
+  }
+
+  function onScrubEnd(val) {
+    const sec = parseFloat(val);
+    if (player && typeof player.seekTo === 'function') {
+      player.seekTo(sec, true);
+    }
+    setTimeout(() => { isScrubbing = false; }, 300);
+  }
+
+  function markPointA() {
+    if (!player || typeof player.getCurrentTime !== 'function') return;
+    initVideoMetrics();
+    const current = player.getCurrentTime();
+    pointA = Math.floor(current);
+    if (pointB <= pointA && videoOriginalDuration > 0) {
+      pointB = videoOriginalDuration;
+    }
+    updateABDisplay();
+    if (document.getElementById('videoDistanceKm').value) calcFromSegment();
+  }
+
+  function markPointB() {
+    if (!player || typeof player.getCurrentTime !== 'function') return;
+    initVideoMetrics();
+    const current = player.getCurrentTime();
+    if (current <= pointA) {
+      alert("Il punto Fine (B) deve essere successivo al punto Inizio (A).");
+      return;
+    }
+    pointB = Math.floor(current);
+    updateABDisplay();
+    if (document.getElementById('videoDistanceKm').value) calcFromSegment();
+  }
+
+  function resetAB() {
+    pointA = 0;
+    pointB = videoOriginalDuration;
+    updateABDisplay();
+    if (document.getElementById('videoDistanceKm').value) calcFromSegment();
+  }
+
+  function jumpTo(sec) {
+    if (player && typeof player.seekTo === 'function') {
+      player.seekTo(sec, true);
+      document.getElementById('videoScrubber').value = Math.floor(sec);
+      document.getElementById('scrubberTimeLabel').innerText = formatTime(sec);
     }
   }
 
   function updateRecalculatedTotalTime() {
-    if (videoOriginalDuration > 0 && targetRate > 0) {
-      // Tempo reale = durata originale divisa per la velocità di riproduzione
+    const segDur = getSegmentDuration();
+    if (segDur > 0 && targetRate > 0) {
       const effectiveRate = Math.round(targetRate * 20) / 20;
-      const newTotalSec = videoOriginalDuration / effectiveRate;
+      const newTotalSec = segDur / effectiveRate;
       document.getElementById('recalculatedTimeDisplay').innerText = formatTime(newTotalSec);
     } else {
       document.getElementById('recalculatedTimeDisplay').innerText = "--:--";
     }
   }
 
-  function calcFromVideoDuration() {
-    updateVideoDurationLabel();
+  function calcFromSegment() {
+    initVideoMetrics();
+    const segDur = getSegmentDuration();
     const distKm = parseFloat(document.getElementById('videoDistanceKm').value);
 
-    if (!videoOriginalDuration || videoOriginalDuration <= 0) {
-      alert("Avvia un attimo il video affinché YouTube carichi la durata totale.");
+    if (!segDur || segDur <= 0) {
+      alert("Avvia un attimo il video affinché YouTube carichi la durata.");
       return;
     }
     if (!distKm || distKm <= 0) {
-      alert("Inserisci i chilometri del percorso del video.");
+      alert("Inserisci i chilometri del tratto A-B.");
       return;
     }
 
-    videoBaseSecondsPerKm = Math.round(videoOriginalDuration / distKm);
+    videoBaseSecondsPerKm = Math.round(segDur / distKm);
     syncVideoPaceInputs();
     recalculateAll();
   }
 
-  // Pulsante Ricalibra: rilegge durata e aggiorna da km (se inseriti) o dai campi min/sec
   function recalibrateVideoPace() {
-    updateVideoDurationLabel();
+    initVideoMetrics();
     const distKm = parseFloat(document.getElementById('videoDistanceKm').value);
-
-    if (distKm > 0 && videoOriginalDuration > 0) {
-      videoBaseSecondsPerKm = Math.round(videoOriginalDuration / distKm);
-      syncVideoPaceInputs();
+    if (distKm > 0 && getSegmentDuration() > 0) {
+      calcFromSegment();
     } else {
       setVideoPaceFromInputs();
     }
-    recalculateAll();
   }
 
-  // Imposta il passo base 1.0x del video uguale al tuo passo attuale sul tapis roulant
   function matchVideoToCurrentPace() {
     const runnerSec = 600 - parseInt(document.getElementById('runnerEffort').value);
     videoBaseSecondsPerKm = runnerSec;
@@ -307,16 +425,30 @@
     updateRecalculatedTotalTime();
   }
 
+  // Loop aggiornamento fluido velocità + sincronizzazione cursore video
   setInterval(() => {
-    if (!player || typeof player.setPlaybackRate !== 'function') return;
-    const diff = targetRate - currentAppliedRate;
-    if (Math.abs(diff) > 0.01) {
-      currentAppliedRate += diff * 0.35;
-      const steppedRate = Math.round(currentAppliedRate * 20) / 20;
-      if (player.getPlaybackRate() !== steppedRate) {
-        player.setPlaybackRate(steppedRate);
+    if (!player) return;
+
+    // Aggiorna velocità fluida
+    if (typeof player.setPlaybackRate === 'function') {
+      const diff = targetRate - currentAppliedRate;
+      if (Math.abs(diff) > 0.01) {
+        currentAppliedRate += diff * 0.35;
+        const steppedRate = Math.round(currentAppliedRate * 20) / 20;
+        if (player.getPlaybackRate() !== steppedRate) {
+          player.setPlaybackRate(steppedRate);
+        }
+        document.getElementById('rateDisplay').innerText = steppedRate.toFixed(2) + "x";
       }
-      document.getElementById('rateDisplay').innerText = steppedRate.toFixed(2) + "x";
+    }
+
+    // Aggiorna posizione cursore se non lo stai trascinando
+    if (!isScrubbing && typeof player.getCurrentTime === 'function') {
+      const cur = player.getCurrentTime();
+      if (cur >= 0 && videoOriginalDuration > 0) {
+        document.getElementById('videoScrubber').value = Math.floor(cur);
+        document.getElementById('scrubberTimeLabel').innerText = formatTime(cur);
+      }
     }
   }, 250);
 
