@@ -38,9 +38,14 @@
     .video-wrapper {
       position: relative; padding-bottom: 56.25%; height: 0;
       background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 12px;
+      border: 1px solid #2a2a2a;
     }
-    .video-wrapper iframe, .video-wrapper div {
+    .video-wrapper iframe, .video-wrapper #player {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    }
+    .video-placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #777; font-size: 14px; text-align: center; padding: 20px;
     }
     .dashboard {
       background: #1e1e1e; padding: 14px; border-radius: 8px;
@@ -114,14 +119,17 @@
     <strong>Nota:</strong> Apri questo file tramite <code>http://localhost</code> o <code>https://</code> affinché il player YouTube funzioni senza errori.
   </div>
 
-  <!-- Caricamento Video -->
+  <!-- Caricamento Video (vuoto di default) -->
   <div class="input-group">
-    <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="https://www.youtube.com/watch?v=M7lc1UVf-VE" onkeydown="if(event.key==='Enter') loadVideo()">
+    <input type="text" id="videoUrl" placeholder="Incolla link YouTube (es. corsa 4K)..." value="" onkeydown="if(event.key==='Enter') loadVideo()">
     <button class="primary" onclick="loadVideo()">Carica</button>
   </div>
 
   <!-- Player YouTube -->
-  <div class="video-wrapper">
+  <div class="video-wrapper" id="videoWrapper">
+    <div class="video-placeholder" id="videoPlaceholder">
+      Incolla un link YouTube qui sopra o seleziona un percorso salvato
+    </div>
     <div id="player"></div>
   </div>
 
@@ -240,8 +248,11 @@
 
 <script>
   let player = null;
+  let ytApiReady = false;
   let playerReady = false;
-  let currentVideoId = 'M7lc1UVf-VE';
+  let pendingVideo = null;
+
+  let currentVideoId = '';
   let videoBaseSecondsPerKm = 330; // Default 5:30 min/km
   let videoOriginalDuration = 0;
   let pointA = 0;
@@ -257,13 +268,45 @@
   }
 
   function onYouTubeIframeAPIReady() {
+    ytApiReady = true;
+    if (pendingVideo) {
+      createPlayer(pendingVideo.vid, pendingVideo.startSec);
+      pendingVideo = null;
+    }
+  }
+
+  function createPlayer(vid, startSec = 0) {
+    const placeholder = document.getElementById('videoPlaceholder');
+    if (placeholder) placeholder.style.display = 'none';
+
+    if (player && typeof player.destroy === 'function') {
+      try { player.destroy(); } catch (_) {}
+      player = null;
+      playerReady = false;
+    }
+
+    // Ricrea il contenitore pulito per evitare conflitti con vecchi iframe
+    const wrapper = document.getElementById('videoWrapper');
+    let playerDiv = document.getElementById('player');
+    if (!playerDiv) {
+      playerDiv = document.createElement('div');
+      playerDiv.id = 'player';
+      wrapper.appendChild(playerDiv);
+    }
+
     const config = {
-      videoId: currentVideoId,
-      playerVars: { 'playsinline': 1, 'rel': 0 },
+      videoId: vid,
+      playerVars: {
+        'playsinline': 1,
+        'rel': 0,
+        'autoplay': 1,
+        'start': Math.floor(startSec || 0)
+      },
       events: {
-        'onReady': () => {
+        'onReady': (e) => {
           playerReady = true;
           initVideoMetrics();
+          try { e.target.playVideo(); } catch (_) {}
         },
         'onStateChange': initVideoMetrics
       }
@@ -271,10 +314,27 @@
     if (window.location.protocol.startsWith('http')) {
       config.playerVars.origin = window.location.origin;
     }
+
     player = new YT.Player('player', config);
   }
 
-  // Riconosce tutti i formati di link YouTube (watch, youtu.be, shorts, live, embed, mobile)
+  function playVideoInPlayer(vid, startSec = 0) {
+    currentVideoId = vid;
+    videoOriginalDuration = 0;
+
+    if (player && playerReady && typeof player.loadVideoById === 'function') {
+      player.loadVideoById({
+        videoId: vid,
+        startSeconds: Math.floor(startSec || 0)
+      });
+      setTimeout(initVideoMetrics, 1500);
+    } else if (ytApiReady) {
+      createPlayer(vid, startSec);
+    } else {
+      pendingVideo = { vid, startSec };
+    }
+  }
+
   function extractVideoId(url) {
     if (!url) return null;
     url = url.trim();
@@ -296,7 +356,6 @@
     return fallback ? fallback[1] : null;
   }
 
-  // Recupera il titolo reale del video da YouTube senza chiave API
   async function fetchVideoTitle(vid) {
     try {
       const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${vid}`);
@@ -312,18 +371,6 @@
     return "Video YouTube (" + vid + ")";
   }
 
-  function playVideoInPlayer(vid, startSec = 0) {
-    currentVideoId = vid;
-    videoOriginalDuration = 0;
-    if (player && playerReady && typeof player.loadVideoById === 'function') {
-      player.loadVideoById(vid, startSec || 0);
-    } else if (window.YT && window.YT.Player) {
-      document.getElementById('player').innerHTML = '';
-      onYouTubeIframeAPIReady();
-    }
-    setTimeout(initVideoMetrics, 1500);
-  }
-
   function loadVideo() {
     const url = document.getElementById('videoUrl').value.trim();
     const vid = extractVideoId(url);
@@ -337,7 +384,6 @@
     }
   }
 
-  // Salva il video attuale nell'elenco recuperando il titolo reale se non inserito
   async function saveCurrentRoute() {
     const url = document.getElementById('videoUrl').value.trim();
     const vid = extractVideoId(url) || currentVideoId;
@@ -380,7 +426,6 @@
     renderSavedList();
   }
 
-  // Richiama un percorso dall'elenco e apre subito il video nella pagina
   function loadSavedRoute(id) {
     const route = savedRoutes.find(r => r.id === id);
     if (!route) return;
@@ -398,7 +443,6 @@
     playVideoInPlayer(route.videoId, pointA);
     renderSavedList();
 
-    // Scorre in cima per mostrare subito il video caricato
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -502,14 +546,14 @@
 
   function onScrubEnd(val) {
     const sec = parseFloat(val);
-    if (player && typeof player.seekTo === 'function') {
+    if (player && playerReady && typeof player.seekTo === 'function') {
       player.seekTo(sec, true);
     }
     setTimeout(() => { isScrubbing = false; }, 300);
   }
 
   function markPointA() {
-    if (!player || typeof player.getCurrentTime !== 'function') return;
+    if (!player || !playerReady || typeof player.getCurrentTime !== 'function') return;
     initVideoMetrics();
     const current = player.getCurrentTime();
     pointA = Math.floor(current);
@@ -521,7 +565,7 @@
   }
 
   function markPointB() {
-    if (!player || typeof player.getCurrentTime !== 'function') return;
+    if (!player || !playerReady || typeof player.getCurrentTime !== 'function') return;
     initVideoMetrics();
     const current = player.getCurrentTime();
     if (current <= pointA) {
@@ -541,7 +585,7 @@
   }
 
   function jumpTo(sec) {
-    if (player && typeof player.seekTo === 'function') {
+    if (player && playerReady && typeof player.seekTo === 'function') {
       player.seekTo(sec, true);
       document.getElementById('videoScrubber').value = Math.floor(sec);
       document.getElementById('scrubberTimeLabel').innerText = formatTime(sec);
