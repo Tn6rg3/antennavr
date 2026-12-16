@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Test CW Auto-QSO IA (Solo Browser + Microfono)</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+  .grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; max-width: 1140px; margin: auto; }
+  .card { background: #1e293b; padding: 18px; border-radius: 10px; border: 1px solid #334155; }
+  h2 { margin-top: 0; font-size: 1.1rem; color: #38bdf8; }
+  label { display: block; font-size: 0.85rem; margin-top: 10px; color: #94a3b8; }
+  input { width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; }
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+  button { flex: 1; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: opacity 0.2s; }
+  button:hover { opacity: 0.9; }
+  .btn-cq { background: #10b981; color: #052e16; }
+  .btn-stop { background: #ef4444; color: #fff; }
+  .save-note { font-size: 0.78rem; color: #64748b; margin-top: 10px; display: flex; justify-content: space-between; }
+  .save-note a { color: #38bdf8; cursor: pointer; text-decoration: none; }
+  .status-bar { display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
+  .badge { background: #0f172a; padding: 8px 12px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.92rem; }
+  .tx-active { border-color: #ef4444; color: #fca5a5; }
+  .rx-active { border-color: #22c55e; color: #86efac; }
+  .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 14px; overflow: hidden; margin-top: 6px; margin-bottom: 14px; }
+  .meter-bar { height: 100%; width: 0%; background: #22c55e; transition: width 0.05s linear; }
+  .box-label { display: flex; justify-content: space-between; font-size: 0.85rem; color: #94a3b8; margin-bottom: 4px; }
+  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.25rem; padding: 14px; border-radius: 6px; min-height: 64px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
+  .tx-box { background: #020617; color: #f87171; font-family: monospace; font-size: 1.15rem; padding: 12px; border-radius: 6px; min-height: 44px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
+  .log-box { background: #0f172a; font-family: monospace; font-size: 0.84rem; padding: 12px; border-radius: 6px; height: 270px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
+</style>
+</head>
+<body>
+
+<div class="grid">
+  <div class="card">
+    <h2>Configurazione Stazione (Test Mic)</h2>
+    <label>Mio Nominativo</label><input id="my_call" value="IU3XYZ">
+    <label>Nome</label><input id="my_name" value="MARCO">
+    <label>QTH</label><input id="my_qth" value="TRENTO">
+    <label>WPM Iniziale CQ</label><input id="tx_wpm" type="number" value="20" min="10" max="35">
+    <label>Tono CW Ascolto/TX (Pitch Hz)</label><input id="pitch_hz" type="number" value="600" min="300" max="1200">
+    <label>Gemini API Key</label><input id="api_key" type="password" placeholder="AIza...">
+
+    <div class="btn-row">
+      <button class="btn-cq" onclick="startSystem()">AVVIA CQ</button>
+      <button class="btn-stop" onclick="stopSystem()">STOP</button>
+    </div>
+    <div class="save-note">
+      <span id="save_status">Salvataggio locale attivo</span>
+      <a onclick="resetConfig()">Azzera dati</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Monitor QSO Live (Simulazione Radio)</h2>
+    <div class="status-bar">
+      <div class="badge" id="badge_state">STATO: <b id="st_val">IDLE</b></div>
+      <div class="badge">RX WPM: <b id="wpm_val">20.0</b></div>
+      <div class="badge">RST STIMATO: <b id="rst_val">599</b></div>
+      <div class="badge">QSO CON: <b id="call_val">-</b></div>
+    </div>
+
+    <div class="box-label">
+      <span>Livello Segnale sul Pitch CW (Microfono)</span>
+      <span id="tone_led">SILENZIO</span>
+    </div>
+    <div class="meter-wrap"><div class="meter-bar" id="meter_bar"></div></div>
+
+    <div class="box-label"><span>Decoder CW in Tempo Reale (RX dal Microfono)</span><a style="color:#38bdf8;cursor:pointer" onclick="document.getElementById('rx_box').innerText=''">Pulisci</a></div>
+    <div class="rx-box" id="rx_box"></div>
+
+    <div class="box-label"><span>Trasmissione Simulata (TX Audio + CAT Virtuale)</span></div>
+    <div class="tx-box" id="tx_box"></div>
+
+    <div class="box-label"><span>Log Operazioni &amp; Risposte IA</span></div>
+    <div class="log-box" id="log_box"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. TABELLE MORSE (CON PROSIGN SENZA SPAZIO TRA < >)
+// ============================================================================
+const MORSE_ENCODE = {
+  'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
+  'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
+  'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
+  'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
+  'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
+  '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
+  '8': '---..', '9': '----.', '/': '-..-.', '?': '..--..', '=': '-...-',
+  '<AR>': '.-.-.', '<BT>': '-...-', '<SK>': '...-.-', '<KN>': '-.--.'
+};
+const MORSE_DECODE = {};
+for (const [k, v] of Object.entries(MORSE_ENCODE)) {
+  if (!k.startsWith('<')) MORSE_DECODE[v] = k;
+}
+MORSE_DECODE['.-.-.'] = '<AR>';
+MORSE_DECODE['...-.-'] = '<SK>';
+MORSE_DECODE['-.--.'] = 'KN';
+
+// ============================================================================
+// 2. SALVATAGGIO CONFIGURAZIONE IN LOCALSTORAGE
+// ============================================================================
+const STORAGE_KEY = 'cw_ai_browser_test_v1';
+const FIELDS = ['my_call', 'my_name', 'my_qth', 'tx_wpm', 'pitch_hz', 'api_key'];
+
+function saveConfig() {
+  const cfg = {};
+  FIELDS.forEach(id => cfg[id] = document.getElementById(id).value);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  const s = document.getElementById('save_status');
+  s.innerText = 'Salvato';
+  setTimeout(() => s.innerText = 'Salvataggio locale attivo', 1200);
+}
+
+function loadConfig() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  try {
+    const cfg = JSON.parse(raw);
+    FIELDS.forEach(id => {
+      if (cfg[id] !== undefined && cfg[id] !== '') document.getElementById(id).value = cfg[id];
+    });
+  } catch (e) {}
+}
+
+function resetConfig() {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadConfig();
+  FIELDS.forEach(id => {
+    document.getElementById(id).addEventListener('input', saveConfig);
+  });
+});
+
+// ============================================================================
+// 3. STATO E LOGGING
+// ============================================================================
+let isRunning = false;
+let isTransmitting = false;
+let audioCtx = null;
+let micStream = null;
+let processorNode = null;
+
+let rxWpm = 20.0;
+let lastRst = '599';
+let rxCharBuffer = []; // Coda caratteri decodificati { ch, ts }
+let aiHistory = [];
+
+function logEvent(msg) {
+  const ts = new Date().toLocaleTimeString('it-IT');
+  const lb = document.getElementById('log_box');
+  lb.innerText += `[${ts}] ${msg}\n`;
+  lb.scrollTop = lb.scrollHeight;
+}
+
+function setStatus(st) {
+  document.getElementById('st_val').innerText = st;
+  const badge = document.getElementById('badge_state');
+  badge.className = 'badge' + (st.startsWith('TX') ? ' tx-active' : st.startsWith('RX') ? ' rx-active' : '');
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ============================================================================
+// 4. DECODER CW AUDIO DAL MICROFONO (GOERTZEL + WPM ADATTIVO)
+// ============================================================================
+let dotMs = 60.0;
+let dashMs = 180.0;
+let noiseFloor = 0.002;
+let signalPeak = 0.02;
+let toneOn = false;
+let stateStartMs = performance.now();
+let currentSymbol = '';
+let spaceEmitted = true;
+
+function goertzelMag(samples, targetHz, sampleRate) {
+  const k = Math.floor(0.5 + (samples.length * targetHz) / sampleRate);
+  const w = (2.0 * Math.PI / samples.length) * k;
+  const coeff = 2.0 * Math.cos(w);
+  let sPrev = 0, sPrev2 = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i] + coeff * sPrev - sPrev2;
+    sPrev2 = sPrev;
+    sPrev = s;
+  }
+  return Math.sqrt(Math.max(0, sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2)) / samples.length;
+}
+
+function updateAdaptiveWpm(pulseMs) {
+  if (pulseMs < 22 || pulseMs > 450) return null; // Filtro anti-QRM / rumori brevi
+  const thresh = (dotMs + dashMs) / 2.0;
+  const alpha = 0.25;
+  let sym = '.';
+  if (pulseMs < thresh) {
+    dotMs = (1 - alpha) * dotMs + alpha * pulseMs;
+    dashMs = Math.max(dashMs, dotMs * 2.5);
+    sym = '.';
+  } else {
+    dashMs = (1 - alpha) * dashMs + alpha * pulseMs;
+    dotMs = (1 - alpha * 0.5) * dotMs + (alpha * 0.5) * (pulseMs / 3.0);
+    sym = '-';
+  }
+  rxWpm = Math.round((1200.0 / dotMs) * 10) / 10;
+  document.getElementById('wpm_val').innerText = rxWpm.toFixed(1);
+  return sym;
+}
+
+async function initMicrophone() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  });
+  const source = audioCtx.createMediaStreamSource(micStream);
+  // 512 campioni a 48kHz = ~10.6ms per blocco
+  processorNode = audioCtx.createScriptProcessor(512, 1, 1);
+
+  processorNode.onaudioprocess = (e) => {
+    if (!isRunning || isTransmitting) {
+      document.getElementById('meter_bar').style.width = '0%';
+      document.getElementById('tone_led').innerText = isTransmitting ? 'TX IN CORSO' : 'PAUSA';
+      return;
+    }
+
+    const samples = e.inputBuffer.getChannelData(0);
+    const pitchHz = parseInt(document.getElementById('pitch_hz').value) || 600;
+    const mag = goertzelMag(samples, pitchHz, audioCtx.sampleRate);
+
+    // Adattamento dinamico soglia rumore / segnale
+    if (mag < signalPeak * 0.4) {
+      noiseFloor = 0.98 * noiseFloor + 0.02 * mag;
+    }
+    if (mag > noiseFloor * 2.5) {
+      signalPeak = 0.94 * signalPeak + 0.06 * mag;
+    } else {
+      signalPeak = Math.max(noiseFloor * 2.5, signalPeak * 0.998);
+    }
+
+    const threshold = noiseFloor + (signalPeak - noiseFloor) * 0.45;
+    const isOn = mag > threshold && mag > 0.003;
+    const now = performance.now();
+    const durMs = now - stateStartMs;
+
+    // Aggiorna barra grafica e stima RST da SNR
+    const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
+    document.getElementById('meter_bar').style.width = pct + '%';
+    document.getElementById('tone_led').innerText = isOn ? 'TONO RILEVATO' : 'ASCOLTO';
+
+    if (isOn) {
+      const snr = mag / Math.max(0.0005, noiseFloor);
+      const sUnit = Math.min(9, Math.max(5, Math.floor(4 + Math.log2(snr))));
+      lastRst = `5${sUnit}9`;
+      document.getElementById('rst_val').innerText = lastRst;
+    }
+
+    if (isOn && !toneOn) {
+      toneOn = true;
+      stateStartMs = now;
+    } else if (!isOn && toneOn) {
+      toneOn = false;
+      stateStartMs = now;
+      const sym = updateAdaptiveWpm(durMs);
+      if (sym) {
+        currentSymbol += sym;
+        spaceEmitted = false;
+      }
+    } else if (!isOn && !toneOn) {
+      if (currentSymbol && durMs > dotMs * 2.3) {
+        const ch = MORSE_DECODE[currentSymbol] || '?';
+        currentSymbol = '';
+        appendRxChar(ch, now);
+      } else if (!spaceEmitted && durMs > dotMs * 5.5) {
+        spaceEmitted = true;
+        appendRxChar(' ', now);
+      }
+    }
+  };
+
+  source.connect(processorNode);
+  processorNode.connect(audioCtx.destination);
+}
+
+function appendRxChar(ch, ts) {
+  rxCharBuffer.push({ ch, ts });
+  const box = document.getElementById('rx_box');
+  box.innerText = (box.innerText + ch).slice(-250);
+}
+
+// ============================================================================
+// 5. TRASMISSIONE SIMULATA CON SIDETONE AUDIO WEB AUDIO API
+// ============================================================================
+async function sendSimulatedCW(text, wpm) {
+  isTransmitting = true;
+  const txBox = document.getElementById('tx_box');
+  txBox.innerText = '';
+  logEvent(`TX CW (${Math.round(wpm)} WPM): ${text}`);
+
+  const dotSec = 1.2 / Math.max(10, Math.min(35, wpm));
+  const pitchHz = parseInt(document.getElementById('pitch_hz').value) || 600;
+  const tokens = text.toUpperCase().match(/<[A-Z]+>|./g) || [];
+
+  // Oscillatore per far sentire il CW dalle casse del PC
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = pitchHz;
+  gain.gain.value = 0.0;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+
+  try {
+    for (const tok of tokens) {
+      if (!isRunning) break;
+      txBox.innerText += tok;
+
+      if (tok === ' ') {
+        await sleep(dotSec * 4 * 1000);
+        continue;
+      }
+      const code = MORSE_ENCODE[tok];
+      if (!code) continue;
+
+      for (const sym of code) {
+        if (!isRunning) break;
+        const dur = sym === '.' ? dotSec : dotSec * 3;
+        gain.gain.setTargetAtTime(0.18, audioCtx.currentTime, 0.004);
+        await sleep(dur * 1000);
+        gain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.004);
+        await sleep(dotSec * 1000);
+      }
+      await sleep(dotSec * 2 * 1000);
+    }
+  } finally {
+    gain.gain.value = 0;
+    osc.stop();
+    osc.disconnect();
+    await sleep(250); // Attende fine eco nella stanza prima di riaprire il microfono
+    isTransmitting = false;
+  }
+}
+
+// ============================================================================
+// 6. CHIAMATA DIRETTA ALL'API GOOGLE GEMINI CON STORICO QSO
+// ============================================================================
+async function askGeminiQSO(rxText, rstStimato, callerCall) {
+  const apiKey = document.getElementById('api_key').value.trim();
+  const myCall = document.getElementById('my_call').value.trim().toUpperCase();
+  const myName = document.getElementById('my_name').value.trim().toUpperCase();
+  const myQth = document.getElementById('my_qth').value.trim().toUpperCase();
+
+  if (!apiKey) {
+    logEvent('ATTENZIONE: Gemini API Key non inserita, uso risposta base.');
+    return { cw_tx: `${callerCall} DE ${myCall} UR RST ${rstStimato} 73 <SK>`, qso_finito: true };
+  }
+
+  const sysPrompt = `
+Sei un operatore radioamatore in CW (telegrafia).
+I tuoi dati: Nominativo ${myCall}, Nome ${myName}, QTH ${myQth}, Radio FTDX3000.
+Il corrispondente è ${callerCall}.
+
+REGOLE TASSATIVE:
+1. Il testo RX arriva da un decoder audio nel QRM: ricostruisci eventuali lettere errate dal contesto.
+2. Rispondi SOLO in JSON valido con chiavi:
+   - "cw_tx": stringa CW in MAIUSCOLO. Usa <AR>, <BT>, <SK> tra maggiore/minore senza spazi interni se servono.
+   - "qso_finito": true solo quando stai inviando il saluto finale 73 <SK>.
+3. PRIMO PASSAGGIO:
+   - Se nominativo italiano (inizia per I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): dai "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstStimato} ${rstStimato} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
+   - Se straniero: dai "${callerCall} DE ${myCall} GM UR RST ${rstStimato} ${rstStimato} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".
+4. PASSAGGI SUCCESSIVI: Mantieni lo storico, rispondi in modo conciso e naturale in CW alle sue info (RIG, ANT, WX, nome, QTH) e chiudi con 73 <SK> quando appropriato.
+`;
+
+  aiHistory.push({
+    role: 'user',
+    parts: [{ text: `RX DECODER: ${rxText} | SEGNALE S-METER: ${rstStimato}` }]
+  });
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        contents: aiHistory,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.25
+        }
+      })
+    });
+
+    if (!resp.ok) {
+      const errTxt = await resp.text();
+      throw new Error(`HTTP ${resp.status}: ${errTxt}`);
+    }
+
+    const json = await resp.json();
+    const rawText = json.candidates[0].content.parts[0].text;
+    aiHistory.push({ role: 'model', parts: [{ text: rawText }] });
+    return JSON.parse(rawText);
+  } catch (e) {
+    logEvent(`Errore chiamata IA: ${e.message}`);
+    return { cw_tx: `${callerCall} DE ${myCall} AGN? KN`, qso_finito: false };
+  }
+}
+
+// ============================================================================
+// 7. MACCHINA A STATI DEL QSO AUTOMATICO
+// ============================================================================
+async function waitForOver(silenceTimeoutMs = 2400, maxWaitMs = 25000) {
+  let buf = '';
+  let lastCharTs = performance.now();
+  const start = performance.now();
+
+  while (isRunning && (performance.now() - start < maxWaitMs)) {
+    if (rxCharBuffer.length > 0) {
+      const item = rxCharBuffer.shift();
+      buf += item.ch;
+      lastCharTs = item.ts;
+      const trimmed = buf.trim();
+      if (trimmed.length > 5 && (trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK'))) {
+        await sleep(900);
+        break;
+      }
+    } else {
+      if (buf.trim().length > 3 && (performance.now() - lastCharTs > silenceTimeoutMs)) {
+        break;
+      }
+      await sleep(100);
+    }
+  }
+  return buf.trim();
+}
+
+async function qsoLoop() {
+  while (isRunning) {
+    const myCall = document.getElementById('my_call').value.trim().toUpperCase();
+    const cqWpm = parseInt(document.getElementById('tx_wpm').value) || 20;
+
+    // 1. CHIAMATA CQ
+    setStatus('TX_CQ');
+    document.getElementById('call_val').innerText = '-';
+    aiHistory = [];
+    await sendSimulatedCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
+    if (!isRunning) break;
+
+    // 2. ATTESA 3 SECONDI PER RISPOSTA
+    setStatus('RX_WAIT_3S');
+    rxCharBuffer = [];
+    const waitStart = performance.now();
+    let rxChunk = '';
+    let caller = null;
+
+    while (isRunning && (performance.now() - waitStart < 3000)) {
+      if (rxCharBuffer.length > 0) {
+        rxChunk += rxCharBuffer.shift().ch;
+        if (rxChunk.trim().length >= 3) {
+          rxChunk += await waitForOver(2000, 15000);
+          const match = rxChunk.toUpperCase().match(/DE\s+([A-Z0-9\/]{3,10})/);
+          if (match) caller = match[1];
+          break;
+        }
+      }
+      await sleep(80);
+    }
+
+    if (!caller) continue; // Nessuna risposta -> richiama CQ
+
+    // 3. QSO AUTOMATICO CON IA
+    document.getElementById('call_val').innerText = caller;
+    logEvent(`Agganciato ${caller}! Avvio QSO con IA...`);
+
+    while (isRunning) {
+      setStatus('AI_THINKING');
+      const aiRes = await askGeminiQSO(rxChunk, lastRst, caller);
+
+      const adaptiveWpm = Math.max(12, Math.min(32, rxWpm));
+      setStatus('TX_QSO');
+      await sendSimulatedCW(aiRes.cw_tx, adaptiveWpm);
+
+      if (aiRes.qso_finito || !isRunning) {
+        logEvent(`QSO con ${caller} completato.`);
+        break;
+      }
+
+      setStatus('RX_QSO');
+      rxCharBuffer = [];
+      rxChunk = await waitForOver(2800, 35000);
+      if (!rxChunk) {
+        logEvent('Silenzio prolungato del corrispondente. Torno in CQ.');
+        break;
+      }
+    }
+  }
+  setStatus('IDLE');
+}
+
+async function startSystem() {
+  if (isRunning) return;
+  saveConfig();
+  try {
+    await initMicrophone();
+    isRunning = true;
+    logEvent('Microfono attivato. Avvio ciclo CQ...');
+    qsoLoop();
+  } catch (e) {
+    logEvent(`Errore accesso microfono: ${e.message}`);
+    alert('Impossibile accedere al microfono. Verifica i permessi del browser.');
+  }
+}
+
+function stopSystem() {
+  isRunning = false;
+  isTransmitting = false;
+  if (processorNode) { processorNode.disconnect(); processorNode = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+  setStatus('IDLE');
+  logEvent('Sistema fermato.');
+}
+</script>
+</body>
+</html>
