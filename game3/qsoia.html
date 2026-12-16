@@ -2,60 +2,93 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<title>CW Auto-QSO IA Conversazionale (Test Mic)</title>
+<title>CW Auto-QSO IA (Microfono + Simulatore Manuale)</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
-  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; max-width: 1160px; margin: auto; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; max-width: 1180px; margin: auto; }
   .card { background: #1e293b; padding: 18px; border-radius: 10px; border: 1px solid #334155; }
   h2 { margin-top: 0; font-size: 1.1rem; color: #38bdf8; }
   label { display: block; font-size: 0.85rem; margin-top: 10px; color: #94a3b8; }
-  input, textarea { width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+  input[type="text"], input[type="number"], input[type="password"], textarea {
+    width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff;
+    border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; font-family: inherit;
+  }
   textarea { resize: vertical; min-height: 54px; font-size: 0.85rem; }
-  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
-  button { flex: 1; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: opacity 0.2s; }
-  button:hover { opacity: 0.9; }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.88rem; color: #cbd5e1; cursor: pointer; }
+  .check-row input { width: auto; margin: 0; }
+  .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+  button { flex: 1; padding: 11px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.95rem; transition: opacity 0.15s, transform 0.05s; }
+  button:hover { opacity: 0.92; }
   .btn-cq { background: #10b981; color: #052e16; }
   .btn-stop { background: #ef4444; color: #fff; }
+  .btn-sim { background: #3b82f6; color: #fff; flex: 0 0 auto; padding: 8px 14px; }
+  .btn-key {
+    width: 100%; padding: 14px; margin-top: 8px; background: #f59e0b; color: #1c1917;
+    font-size: 1rem; border-radius: 8px; user-select: none; -webkit-user-select: none;
+  }
+  .btn-key.pressed { background: #fbbf24; transform: scale(0.985); box-shadow: 0 0 14px rgba(251, 191, 36, 0.55); }
   .save-note { font-size: 0.78rem; color: #64748b; margin-top: 10px; display: flex; justify-content: space-between; }
   .save-note a { color: #38bdf8; cursor: pointer; text-decoration: none; }
-  .status-bar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+  .status-bar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
   .badge { background: #0f172a; padding: 8px 11px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.9rem; }
   .tx-active { border-color: #ef4444; color: #fca5a5; }
   .rx-active { border-color: #22c55e; color: #86efac; }
   .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 14px; overflow: hidden; margin-top: 6px; margin-bottom: 14px; }
   .meter-bar { height: 100%; width: 0%; background: #22c55e; transition: width 0.05s linear; }
   .box-label { display: flex; justify-content: space-between; font-size: 0.85rem; color: #94a3b8; margin-bottom: 4px; }
-  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.25rem; padding: 14px; border-radius: 6px; min-height: 60px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
-  .tx-box { background: #020617; color: #f87171; font-family: monospace; font-size: 1.15rem; padding: 12px; border-radius: 6px; min-height: 44px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
-  .log-box { background: #0f172a; font-family: monospace; font-size: 0.84rem; padding: 12px; border-radius: 6px; height: 270px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
+  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.2rem; padding: 12px; border-radius: 6px; min-height: 54px; word-wrap: break-word; margin-bottom: 12px; border: 1px solid #1e293b; }
+  .tx-box { background: #020617; color: #f87171; font-family: monospace; font-size: 1.1rem; padding: 12px; border-radius: 6px; min-height: 40px; word-wrap: break-word; margin-bottom: 12px; border: 1px solid #1e293b; }
+  .sim-panel { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .sim-row { display: flex; gap: 8px; margin-top: 6px; }
+  .sim-row input { margin-top: 0; }
+  .log-box { background: #0f172a; font-family: monospace; font-size: 0.83rem; padding: 12px; border-radius: 6px; height: 220px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 
 <div class="grid">
   <div class="card">
-    <h2>Configurazione Stazione (Test Mic)</h2>
-    <label>Mio Nominativo</label><input id="my_call" value="">
-    <label>Nome</label><input id="my_name" value="">
-    <label>QTH</label><input id="my_qth" value="">
+    <h2>Configurazione Stazione</h2>
+    <label>Mio Nominativo</label>
+    <input id="my_call" type="text" value="" placeholder="Inserisci nominativo">
+
+    <label>Nome</label>
+    <input id="my_name" type="text" value="" placeholder="Inserisci nome">
+
+    <label>QTH</label>
+    <input id="my_qth" type="text" value="" placeholder="Inserisci QTH">
+
     <label>Info Stazione &amp; Meteo (per la conversazione IA)</label>
-    <textarea id="station_info">RIG YAESU FTDX3000 100W, ANT DIPOLO FILARE, WX SERENO 18C</textarea>
-    <label>WPM Iniziale CQ</label><input id="tx_wpm" type="number" value="20" min="10" max="35">
-    <label>Tono CW Ascolto/TX (Pitch Hz)</label><input id="pitch_hz" type="number" value="600" min="300" max="1200">
-    <label>Gemini API Key</label><input id="api_key" type="password" placeholder="AIza...">
+    <textarea id="station_info" placeholder="Radio, potenza, antenna, meteo..."></textarea>
+
+    <label>WPM Iniziale CQ</label>
+    <input id="tx_wpm" type="number" value="20" min="10" max="35">
+
+    <label>Tono CW Ascolto/TX (Pitch Hz)</label>
+    <input id="pitch_hz" type="number" value="600" min="300" max="1200">
+
+    <label>Gemini API Key</label>
+    <input id="api_key" type="password" value="" placeholder="Incolla chiave API">
+
+    <label class="check-row">
+      <input id="use_mic" type="checkbox" checked>
+      <span>Ascolta da microfono (disattiva per solo simulatore)</span>
+    </label>
 
     <div class="btn-row">
       <button class="btn-cq" onclick="startSystem()">AVVIA CQ</button>
       <button class="btn-stop" onclick="stopSystem()">STOP</button>
     </div>
+
     <div class="save-note">
-      <span id="save_status">Salvataggio locale attivo</span>
-      <a onclick="resetConfig()">Azzera dati</a>
+      <span id="save_status">Dati salvati automaticamente</span>
+      <a onclick="resetConfig()">Azzera dati salvati</a>
     </div>
   </div>
 
   <div class="card">
-    <h2>Monitor QSO Live (Simulazione Radio)</h2>
+    <h2>Monitor QSO Live &amp; Simulatore Risposta</h2>
     <div class="status-bar">
       <div class="badge" id="badge_state">STATO: <b id="st_val">IDLE</b></div>
       <div class="badge">RX WPM: <b id="wpm_val">20.0</b></div>
@@ -65,13 +98,27 @@
     </div>
 
     <div class="box-label">
-      <span>Livello Segnale sul Pitch CW (Microfono)</span>
+      <span>Livello Segnale sul Pitch CW</span>
       <span id="tone_led">SILENZIO</span>
     </div>
     <div class="meter-wrap"><div class="meter-bar" id="meter_bar"></div></div>
 
+    <div class="sim-panel">
+      <div class="box-label" style="margin-bottom:2px;">
+        <span>Simula Risposta Corrispondente (se non usi il microfono)</span>
+        <span style="color:#fbbf24;">Tasto CW o Testo</span>
+      </div>
+      <button id="cw_key_btn" class="btn-key" type="button">
+        TASTO CW MANUALE (Tieni premuto qui o Barra Spaziatrice)
+      </button>
+      <div class="sim-row">
+        <input id="sim_rx_text" type="text" placeholder="Scrivi qui la risposta del corrispondente (es. DE ... KN) e premi Invia">
+        <button class="btn-sim" type="button" onclick="sendSimulatedReply()">INVIA RISPOSTA</button>
+      </div>
+    </div>
+
     <div class="box-label">
-      <span>Decoder CW in Tempo Reale (RX dal Microfono)</span>
+      <span>Decoder CW in Tempo Reale (RX)</span>
       <a style="color:#38bdf8;cursor:pointer" onclick="document.getElementById('rx_box').innerText=''">Pulisci</a>
     </div>
     <div class="rx-box" id="rx_box"></div>
@@ -86,7 +133,7 @@
 
 <script>
 // ============================================================================
-// 1. TABELLE MORSE (CON PROSIGN SENZA SPAZIO TRA < >)
+// 1. TABELLE MORSE (INCLUDE PROSIGN SENZA SPAZIO TRA < >)
 // ============================================================================
 const MORSE_ENCODE = {
   'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
@@ -108,45 +155,75 @@ MORSE_DECODE['...-.-'] = '<SK>';
 MORSE_DECODE['-.--.'] = 'KN';
 
 // ============================================================================
-// 2. SALVATAGGIO CONFIGURAZIONE IN LOCALSTORAGE
+// 2. SALVATAGGIO PERSISTENTE DEI DATI NEL BROWSER (LOCALSTORAGE)
 // ============================================================================
-const STORAGE_KEY = 'cw_ai_browser_test_v2';
-const FIELDS = ['my_call', 'my_name', 'my_qth', 'station_info', 'tx_wpm', 'pitch_hz', 'api_key'];
+const STORAGE_KEY = 'cw_ai_station_saved_data_v3';
+const TEXT_FIELDS = ['my_call', 'my_name', 'my_qth', 'station_info', 'tx_wpm', 'pitch_hz', 'api_key'];
 
 function saveConfig() {
-  const cfg = {};
-  FIELDS.forEach(id => cfg[id] = document.getElementById(id).value);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-  const s = document.getElementById('save_status');
-  s.innerText = 'Salvato';
-  setTimeout(() => s.innerText = 'Salvataggio locale attivo', 1200);
+  try {
+    const cfg = {};
+    TEXT_FIELDS.forEach(id => {
+      cfg[id] = document.getElementById(id).value;
+    });
+    cfg.use_mic = document.getElementById('use_mic').checked;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    const s = document.getElementById('save_status');
+    s.innerText = 'Dati salvati';
+    setTimeout(() => { s.innerText = 'Dati salvati automaticamente'; }, 1200);
+  } catch (e) {
+    console.warn('Impossibile salvare in localStorage:', e);
+  }
 }
 
 function loadConfig() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return;
   try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
     const cfg = JSON.parse(raw);
-    FIELDS.forEach(id => {
-      if (cfg[id] !== undefined && cfg[id] !== '') document.getElementById(id).value = cfg[id];
+    TEXT_FIELDS.forEach(id => {
+      if (cfg[id] !== undefined) {
+        document.getElementById(id).value = cfg[id];
+      }
     });
-  } catch (e) {}
+    if (typeof cfg.use_mic === 'boolean') {
+      document.getElementById('use_mic').checked = cfg.use_mic;
+    }
+  } catch (e) {
+    console.warn('Errore caricamento configurazione:', e);
+  }
 }
 
 function resetConfig() {
-  localStorage.removeItem(STORAGE_KEY);
-  location.reload();
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  TEXT_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (id === 'tx_wpm') el.value = '20';
+    else if (id === 'pitch_hz') el.value = '600';
+    else el.value = '';
+  });
+  document.getElementById('use_mic').checked = true;
+  document.getElementById('save_status').innerText = 'Dati azzerati';
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   loadConfig();
-  FIELDS.forEach(id => {
-    document.getElementById(id).addEventListener('input', saveConfig);
+  TEXT_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', saveConfig);
+    el.addEventListener('change', saveConfig);
+  });
+  document.getElementById('use_mic').addEventListener('change', saveConfig);
+  document.getElementById('sim_rx_text').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendSimulatedReply();
+    }
   });
 });
 
 // ============================================================================
-// 3. STATO E LOGGING
+// 3. STATO GLOBALE E AUDIO
 // ============================================================================
 let isRunning = false;
 let isTransmitting = false;
@@ -158,6 +235,36 @@ let rxWpm = 20.0;
 let lastRst = '599';
 let rxCharBuffer = [];
 let aiHistory = [];
+
+// Variabili decoder adattivo condivise (Mic + Tasto manuale)
+let dotMs = 60.0;
+let dashMs = 180.0;
+let noiseFloor = 0.002;
+let signalPeak = 0.02;
+let toneOn = false;
+let stateStartMs = performance.now();
+let currentSymbol = '';
+let spaceEmitted = true;
+
+// Variabili Tasto Telegrafico Manuale
+let manualKeyPressed = false;
+let manualKeyStartMs = 0;
+let manualLastUpMs = 0;
+let manualSymbol = '';
+let manualSpaceEmitted = true;
+let manualKeySuppressMicUntil = 0;
+let manualOsc = null;
+let manualGain = null;
+
+function ensureAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
 
 function logEvent(msg) {
   const ts = new Date().toLocaleTimeString('it-IT');
@@ -172,35 +279,19 @@ function setStatus(st) {
   badge.className = 'badge' + (st.startsWith('TX') ? ' tx-active' : st.startsWith('RX') ? ' rx-active' : '');
 }
 
+function appendRxChar(ch, ts) {
+  rxCharBuffer.push({ ch, ts });
+  const box = document.getElementById('rx_box');
+  box.innerText = (box.innerText + ch).slice(-250);
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ============================================================================
-// 4. DECODER CW AUDIO DAL MICROFONO (GOERTZEL + WPM ADATTIVO)
+// 4. TRACKING WPM ADATTIVO E DECODER MICROFONO
 // ============================================================================
-let dotMs = 60.0;
-let dashMs = 180.0;
-let noiseFloor = 0.002;
-let signalPeak = 0.02;
-let toneOn = false;
-let stateStartMs = performance.now();
-let currentSymbol = '';
-let spaceEmitted = true;
-
-function goertzelMag(samples, targetHz, sampleRate) {
-  const k = Math.floor(0.5 + (samples.length * targetHz) / sampleRate);
-  const w = (2.0 * Math.PI / samples.length) * k;
-  const coeff = 2.0 * Math.cos(w);
-  let sPrev = 0, sPrev2 = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i] + coeff * sPrev - sPrev2;
-    sPrev2 = sPrev;
-    sPrev = s;
-  }
-  return Math.sqrt(Math.max(0, sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2)) / samples.length;
-}
-
 function updateAdaptiveWpm(pulseMs) {
-  if (pulseMs < 22 || pulseMs > 450) return null;
+  if (pulseMs < 22 || pulseMs > 500) return null;
   const thresh = (dotMs + dashMs) / 2.0;
   const alpha = 0.25;
   let sym = '.';
@@ -218,8 +309,21 @@ function updateAdaptiveWpm(pulseMs) {
   return sym;
 }
 
+function goertzelMag(samples, targetHz, sampleRate) {
+  const k = Math.floor(0.5 + (samples.length * targetHz) / sampleRate);
+  const w = (2.0 * Math.PI / samples.length) * k;
+  const coeff = 2.0 * Math.cos(w);
+  let sPrev = 0, sPrev2 = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i] + coeff * sPrev - sPrev2;
+    sPrev2 = sPrev;
+    sPrev = s;
+  }
+  return Math.sqrt(Math.max(0, sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2)) / samples.length;
+}
+
 async function initMicrophone() {
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  ensureAudioContext();
   micStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
   });
@@ -227,9 +331,12 @@ async function initMicrophone() {
   processorNode = audioCtx.createScriptProcessor(512, 1, 1);
 
   processorNode.onaudioprocess = (e) => {
-    if (!isRunning || isTransmitting) {
-      document.getElementById('meter_bar').style.width = '0%';
-      document.getElementById('tone_led').innerText = isTransmitting ? 'TX IN CORSO' : 'PAUSA';
+    const now = performance.now();
+    if (!isRunning || isTransmitting || manualKeyPressed || now < manualKeySuppressMicUntil) {
+      if (isTransmitting) {
+        document.getElementById('meter_bar').style.width = '0%';
+        document.getElementById('tone_led').innerText = 'TX IN CORSO';
+      }
       return;
     }
 
@@ -248,12 +355,11 @@ async function initMicrophone() {
 
     const threshold = noiseFloor + (signalPeak - noiseFloor) * 0.45;
     const isOn = mag > threshold && mag > 0.003;
-    const now = performance.now();
     const durMs = now - stateStartMs;
 
     const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
     document.getElementById('meter_bar').style.width = pct + '%';
-    document.getElementById('tone_led').innerText = isOn ? 'TONO RILEVATO' : 'ASCOLTO';
+    document.getElementById('tone_led').innerText = isOn ? 'TONO RILEVATO' : 'ASCOLTO MIC';
 
     if (isOn) {
       const snr = mag / Math.max(0.0005, noiseFloor);
@@ -289,17 +395,130 @@ async function initMicrophone() {
   processorNode.connect(audioCtx.destination);
 }
 
-function appendRxChar(ch, ts) {
-  rxCharBuffer.push({ ch, ts });
-  const box = document.getElementById('rx_box');
-  box.innerText = (box.innerText + ch).slice(-250);
+// ============================================================================
+// 5. TASTO TELEGRAFICO VIRTUALE & SIMULATORE RISPOSTA DA TESTO
+// ============================================================================
+function startManualKeyTone() {
+  const ctx = ensureAudioContext();
+  if (!manualOsc) {
+    manualOsc = ctx.createOscillator();
+    manualGain = ctx.createGain();
+    manualOsc.type = 'sine';
+    manualGain.gain.value = 0;
+    manualOsc.connect(manualGain);
+    manualGain.connect(ctx.destination);
+    manualOsc.start();
+  }
+  const pitchHz = (parseInt(document.getElementById('pitch_hz').value) || 600) + 60;
+  manualOsc.frequency.setValueAtTime(pitchHz, ctx.currentTime);
+  manualGain.gain.setTargetAtTime(0.18, ctx.currentTime, 0.004);
+}
+
+function stopManualKeyTone() {
+  if (manualGain && audioCtx) {
+    manualGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.004);
+  }
+}
+
+function handleKeyDown() {
+  if (manualKeyPressed || isTransmitting) return;
+  manualKeyPressed = true;
+  manualKeyStartMs = performance.now();
+  manualKeySuppressMicUntil = manualKeyStartMs + 500;
+  lastRst = '599';
+  document.getElementById('rst_val').innerText = lastRst;
+  document.getElementById('cw_key_btn').classList.add('pressed');
+  document.getElementById('meter_bar').style.width = '100%';
+  document.getElementById('tone_led').innerText = 'TASTO MANUALE';
+  startManualKeyTone();
+}
+
+function handleKeyUp() {
+  if (!manualKeyPressed) return;
+  manualKeyPressed = false;
+  const now = performance.now();
+  const durMs = now - manualKeyStartMs;
+  manualLastUpMs = now;
+  manualKeySuppressMicUntil = now + 400;
+  document.getElementById('cw_key_btn').classList.remove('pressed');
+  document.getElementById('meter_bar').style.width = '0%';
+  document.getElementById('tone_led').innerText = 'ASCOLTO';
+  stopManualKeyTone();
+
+  const sym = updateAdaptiveWpm(durMs);
+  if (sym) {
+    manualSymbol += sym;
+    manualSpaceEmitted = false;
+  }
+}
+
+// Chiusura automatica lettere e spazi del tasto manuale
+setInterval(() => {
+  if (manualKeyPressed || isTransmitting) return;
+  const now = performance.now();
+  const idleMs = now - manualLastUpMs;
+  if (manualSymbol && idleMs > dotMs * 2.3) {
+    const ch = MORSE_DECODE[manualSymbol] || '?';
+    manualSymbol = '';
+    appendRxChar(ch, now);
+  } else if (!manualSpaceEmitted && idleMs > dotMs * 5.5) {
+    manualSpaceEmitted = true;
+    appendRxChar(' ', now);
+  }
+}, 25);
+
+const keyBtn = document.getElementById('cw_key_btn');
+keyBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); handleKeyDown(); });
+window.addEventListener('pointerup', handleKeyUp);
+window.addEventListener('pointercancel', handleKeyUp);
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !e.repeat) {
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+    handleKeyDown();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') {
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+    handleKeyUp();
+  }
+});
+
+function sendSimulatedReply() {
+  const input = document.getElementById('sim_rx_text');
+  const txt = input.value.trim().toUpperCase();
+  if (!txt) return;
+  if (!isRunning) {
+    logEvent('Avvia prima il ciclo CQ per simulare una risposta.');
+    return;
+  }
+  if (isTransmitting) {
+    logEvent('Attendi la fine della trasmissione prima di inviare la risposta.');
+    return;
+  }
+
+  lastRst = '599';
+  document.getElementById('rst_val').innerText = lastRst;
+  const now = performance.now();
+  logEvent(`RX SIMULATO DA TESTO: ${txt}`);
+  for (const ch of (txt + ' ')) {
+    appendRxChar(ch, now);
+  }
+  input.value = '';
 }
 
 // ============================================================================
-// 5. TRASMISSIONE SIMULATA CON SIDETONE AUDIO (MAX 60 SECONDI)
+// 6. TRASMISSIONE SIMULATA CON AUDIO SIDETONE (MAX 60 SECONDI)
 // ============================================================================
 async function sendSimulatedCW(text, wpm) {
   isTransmitting = true;
+  ensureAudioContext();
   const txBox = document.getElementById('tx_box');
   txBox.innerText = '';
   const estSeconds = Math.round((text.length * 10) / (wpm * 50 / 60));
@@ -323,7 +542,6 @@ async function sendSimulatedCW(text, wpm) {
   try {
     for (const tok of tokens) {
       if (!isRunning) break;
-      // Taglio di sicurezza assoluto a 60 secondi
       if (performance.now() - txStart > 60000) {
         logEvent('Limite 1 minuto raggiunto: chiusura passaggio.');
         break;
@@ -357,7 +575,7 @@ async function sendSimulatedCW(text, wpm) {
 }
 
 // ============================================================================
-// 6. CHIAMATA DIRETTA A GEMINI CON STORICO E QSO CONVERSAZIONALE (< 1 MINUTO)
+// 7. CHIAMATA DIRETTA A GEMINI CON STORICO QSO (CONVERSAZIONALE, MAX 1 MIN)
 // ============================================================================
 async function askGeminiQSO(rxText, rstStimato, callerCall, adaptiveWpm, turnNumber) {
   const apiKey = document.getElementById('api_key').value.trim();
@@ -366,7 +584,6 @@ async function askGeminiQSO(rxText, rstStimato, callerCall, adaptiveWpm, turnNum
   const myQth = document.getElementById('my_qth').value.trim().toUpperCase();
   const stationInfo = document.getElementById('station_info').value.trim().toUpperCase();
 
-  // Calcola il limite massimo di caratteri per restare sicuramente sotto 1 minuto (~45-55 sec)
   const maxChars = Math.max(55, Math.floor(adaptiveWpm * 4.5));
 
   if (!apiKey) {
@@ -375,28 +592,28 @@ async function askGeminiQSO(rxText, rstStimato, callerCall, adaptiveWpm, turnNum
   }
 
   const sysPrompt = `
-Sei un radioamatore esperto che fa un vero QSO conversazionale in CW (telegrafia).
-I tuoi dati: Nominativo ${myCall}, Nome ${myName}, QTH ${myQth}.
-Dettagli tua stazione: ${stationInfo}.
-Interlocutore: ${callerCall}. Siamo al turno numero ${turnNumber} del QSO.
+Sei un radioamatore esperto che conduce un vero QSO conversazionale in CW (telegrafia).
+I tuoi dati: Nominativo ${myCall}, Nome ${myName || 'NON SPECIFICATO'}, QTH ${myQth || 'NON SPECIFICATO'}.
+Dettagli stazione: ${stationInfo || 'NON SPECIFICATI'}.
+Interlocutore: ${callerCall}. Turno corrente: ${turnNumber}.
 
 REGOLE TASSATIVE:
-1. Il testo RX proviene da un decoder audio: ricostruisci eventuali lettere errate dal contesto radioamatoriale.
+1. Il testo RX puo arrivare da un decoder audio nel QRM: ricostruisci eventuali lettere errate dal contesto radioamatoriale.
 2. Rispondi SOLO in JSON valido con chiavi:
    - "cw_tx": stringa CW in MAIUSCOLO. Usa <AR>, <BT>, <SK> tra maggiore/minore senza spazi interni se servono.
    - "qso_finito": booleano.
 3. LUNGHEZZA MASSIMA RIGIDA (MAX 1 MINUTO):
-   - Alla velocita attuale di ${Math.round(adaptiveWpm)} WPM, il campo "cw_tx" DEVE essere al massimo di ${maxChars} CARATTERI (inclusi spazi e nominativi), cosi da non superare mai 1 minuto di trasmissione.
+   - Alla velocita attuale di ${Math.round(adaptiveWpm)} WPM, il campo "cw_tx" DEVE essere al massimo di ${maxChars} CARATTERI totali (inclusi spazi e nominativi), per non superare mai 1 minuto di trasmissione.
 4. TURNO 1 (PRIMO PASSAGGIO):
-   - Se nominativo italiano (inizia per I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): dai "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstStimato} ${rstStimato} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
-   - Se straniero: dai "${callerCall} DE ${myCall} GM UR RST ${rstStimato} ${rstStimato} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".
+   - Se nominativo italiano (inizia per I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): rispondi con "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstStimato} ${rstStimato} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
+   - Se straniero: rispondi con "${callerCall} DE ${myCall} GM UR RST ${rstStimato} ${rstStimato} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".
 5. PROSECUZIONE DEL QSO (DAL TURNO 2 IN POI):
-   - NON chiudere il QSO dopo lo scambio RST/QTH! Prosegui la conversazione in modo naturale e amichevole come due radioamatori che chiacchierano in aria.
-   - Rispondi puntualmente a tutto cio che l'interlocutore ti dice o ti chiede (radio, antenna, meteo, lavoro, zona, ecc.), condividi brevemente qualcosa della tua stazione (${stationInfo}) e fagli una domanda breve per continuare il dialogo (es. HW WX?, CHE RIG USI?, HW LONG IN CW?).
-   - Usa la lingua dell'interlocutore (italiano con abbreviazioni CW per italiani, inglese CW per stranieri).
-   - Chiudi sempre il turno con "${callerCall} DE ${myCall} KN".
-6. QUANDO CHIUDERE ("qso_finito": true):
-   - Imposta "qso_finito": true SOLO quando l'interlocutore saluta o indica chiaramente di voler chiudere (es. scrive 73, SK, QRT, CL, CIAO, GRAZIE DI TUTTO). In quel caso saluta cordialmente e chiudi con "73 ${callerCall} DE ${myCall} <SK>".
+   - NON chiudere il QSO dopo lo scambio RST/QTH. Prosegui la conversazione in modo naturale come due radioamatori che chiacchierano.
+   - Rispondi a cio che l'interlocutore chiede o comunica, aggiungi un breve dettaglio reale della tua stazione e poni una domanda breve per tenere vivo il dialogo.
+   - Usa l'italiano con abbreviazioni CW per interlocutori italiani, inglese CW per stranieri.
+   - Chiudi ogni passaggio con "${callerCall} DE ${myCall} KN".
+6. CHIUSURA ("qso_finito": true):
+   - Imposta "qso_finito": true SOLO quando l'interlocutore saluta o vuole chiudere (es. 73, SK, QRT, CL, CIAO). In quel caso saluta e chiudi con "73 ${callerCall} DE ${myCall} <SK>".
 `;
 
   aiHistory.push({
@@ -435,7 +652,7 @@ REGOLE TASSATIVE:
 }
 
 // ============================================================================
-// 7. MACCHINA A STATI DEL QSO AUTOMATICO
+// 8. MACCHINA A STATI DEL QSO AUTOMATICO
 // ============================================================================
 async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
   let buf = '';
@@ -449,14 +666,14 @@ async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
       lastCharTs = item.ts;
       const trimmed = buf.trim();
       if (trimmed.length > 5 && (trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK') || trimmed.endsWith('<SK>'))) {
-        await sleep(900);
+        await sleep(700);
         break;
       }
     } else {
-      if (buf.trim().length > 3 && (performance.now() - lastCharTs > silenceTimeoutMs)) {
+      if (!manualKeyPressed && !manualSymbol && buf.trim().length > 3 && (performance.now() - lastCharTs > silenceTimeoutMs)) {
         break;
       }
-      await sleep(100);
+      await sleep(80);
     }
   }
   return buf.trim();
@@ -475,18 +692,22 @@ async function qsoLoop() {
     await sendSimulatedCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
     if (!isRunning) break;
 
-    // 2. ATTESA 3 SECONDI PER RISPOSTA
+    // 2. ATTESA 3 SECONDI PER RISPOSTA (estesa se inizi a usare il tasto manuale)
     setStatus('RX_WAIT_3S');
     rxCharBuffer = [];
     const waitStart = performance.now();
     let rxChunk = '';
     let caller = null;
 
-    while (isRunning && (performance.now() - waitStart < 3000)) {
+    while (isRunning && (performance.now() - waitStart < 3000 || manualKeyPressed || manualSymbol.length > 0)) {
       if (rxCharBuffer.length > 0) {
-        rxChunk += rxCharBuffer.shift().ch;
+        while (rxCharBuffer.length > 0) rxChunk += rxCharBuffer.shift().ch;
         if (rxChunk.trim().length >= 3) {
-          rxChunk += await waitForOver(2000, 15000);
+          const trimmed = rxChunk.trim();
+          const alreadyEnded = trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK');
+          if (!alreadyEnded) {
+            rxChunk += await waitForOver(2000, 15000);
+          }
           const match = rxChunk.toUpperCase().match(/DE\s+([A-Z0-9\/]{3,10})/);
           if (match) caller = match[1];
           break;
@@ -520,7 +741,6 @@ async function qsoLoop() {
       turnNumber++;
       setStatus('RX_QSO');
       rxCharBuffer = [];
-      // Attesa estesa (fino a 45s) per dare tempo all'interlocutore di chiacchierare
       rxChunk = await waitForOver(3000, 45000);
       if (!rxChunk) {
         logEvent('Silenzio prolungato del corrispondente. Torno in CQ.');
@@ -534,22 +754,42 @@ async function qsoLoop() {
 async function startSystem() {
   if (isRunning) return;
   saveConfig();
-  try {
-    await initMicrophone();
-    isRunning = true;
-    logEvent('Microfono attivato. Avvio ciclo CQ...');
-    qsoLoop();
-  } catch (e) {
-    logEvent(`Errore accesso microfono: ${e.message}`);
-    alert('Impossibile accedere al microfono. Verifica i permessi del browser.');
+
+  const myCall = document.getElementById('my_call').value.trim();
+  if (!myCall) {
+    alert('Inserisci almeno il tuo nominativo prima di avviare il CQ.');
+    return;
   }
+
+  ensureAudioContext();
+  const useMic = document.getElementById('use_mic').checked;
+
+  if (useMic) {
+    try {
+      await initMicrophone();
+      logEvent('Microfono attivo. Avvio ciclo CQ...');
+    } catch (e) {
+      logEvent(`Microfono non disponibile (${e.message}). Avvio in modalità solo simulatore manuale.`);
+    }
+  } else {
+    logEvent('Modalità solo simulatore (microfono disattivato). Avvio ciclo CQ...');
+  }
+
+  isRunning = true;
+  qsoLoop();
 }
 
 function stopSystem() {
   isRunning = false;
   isTransmitting = false;
+  handleKeyUp();
   if (processorNode) { processorNode.disconnect(); processorNode = null; }
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (manualOsc) {
+    try { manualOsc.stop(); manualOsc.disconnect(); } catch (e) {}
+    manualOsc = null;
+    manualGain = null;
+  }
   if (audioCtx) { audioCtx.close(); audioCtx = null; }
   setStatus('IDLE');
   logEvent('Sistema fermato.');
