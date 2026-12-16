@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FTDX3000 CW Auto-QSO IA (WebUSB Android + Mic + Simulatore)</title>
+<title>FTDX3000 CW Auto-QSO IA (CQ / Risposta + Live RX + WebUSB)</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
-  .grid { display: grid; grid-template-columns: 370px 1fr; gap: 18px; max-width: 1200px; margin: auto; }
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; max-width: 1220px; margin: auto; }
   .card { background: #1e293b; padding: 16px; border-radius: 10px; border: 1px solid #334155; }
   h2 { margin-top: 0; margin-bottom: 12px; font-size: 1.08rem; color: #38bdf8; }
   h3 { margin: 14px 0 8px 0; font-size: 0.92rem; color: #fbbf24; border-top: 1px solid #334155; padding-top: 12px; }
@@ -15,6 +15,7 @@
     width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff;
     border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; font-family: inherit; font-size: 0.92rem;
   }
+  input[type="range"] { width: 100%; margin-top: 6px; accent-color: #38bdf8; }
   textarea { resize: vertical; min-height: 50px; font-size: 0.85rem; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
@@ -26,6 +27,8 @@
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-cq { background: #10b981; color: #052e16; }
   .btn-stop { background: #ef4444; color: #fff; }
+  .btn-mon { background: #0ea5e9; color: #082f49; }
+  .btn-mon-off { background: #475569; color: #fff; }
   .btn-usb { background: #8b5cf6; color: #fff; }
   .btn-usb-off { background: #475569; color: #fff; }
   .btn-test { background: #0284c7; color: #fff; font-size: 0.82rem; padding: 8px; }
@@ -35,21 +38,26 @@
     font-size: 0.98rem; border-radius: 8px; user-select: none; -webkit-user-select: none; touch-action: manipulation;
   }
   .btn-key.pressed { background: #fbbf24; transform: scale(0.985); box-shadow: 0 0 14px rgba(251, 191, 36, 0.55); }
-  .usb-status { font-size: 0.82rem; margin-top: 8px; padding: 7px 10px; border-radius: 6px; background: #0f172a; border: 1px solid #334155; font-family: monospace; color: #94a3b8; }
+  .usb-status { font-size: 0.81rem; margin-top: 8px; padding: 7px 10px; border-radius: 6px; background: #0f172a; border: 1px solid #334155; font-family: monospace; color: #94a3b8; }
   .usb-ok { border-color: #10b981; color: #6ee7b7; }
   .save-note { font-size: 0.78rem; color: #64748b; margin-top: 10px; display: flex; justify-content: space-between; }
   .save-note a { color: #38bdf8; cursor: pointer; text-decoration: none; }
   .status-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-  .badge { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.86rem; }
+  .badge { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.85rem; }
   .tx-active { border-color: #ef4444; color: #fca5a5; }
   .rx-active { border-color: #22c55e; color: #86efac; }
   .wait-active { border-color: #f59e0b; color: #fde68a; }
-  .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 14px; overflow: hidden; margin-top: 5px; margin-bottom: 12px; }
+  .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 12px; overflow: hidden; margin-top: 4px; margin-bottom: 10px; }
   .meter-bar { height: 100%; width: 0%; background: #22c55e; transition: width 0.05s linear; }
+  .meter-audio { background: #38bdf8; }
+  .meter-clip { background: #ef4444 !important; }
+  .gain-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px 10px; }
+  .gain-row span { font-size: 0.82rem; color: #cbd5e1; white-space: nowrap; }
+  .gain-val { font-family: monospace; color: #38bdf8 !important; min-width: 42px; text-align: right; font-weight: bold; }
   .box-label { display: flex; justify-content: space-between; font-size: 0.83rem; color: #94a3b8; margin-bottom: 4px; }
   .rx-box {
     background: #020617; color: #22c55e; font-family: monospace; font-size: 1.18rem;
-    padding: 12px; border-radius: 6px; min-height: 52px; margin-bottom: 12px;
+    padding: 12px; border-radius: 6px; min-height: 56px; margin-bottom: 12px;
     border: 1px solid #1e293b; white-space: pre-wrap; word-break: break-word; letter-spacing: 0.03em;
   }
   .tx-box {
@@ -60,7 +68,7 @@
   .sim-panel { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px; margin-bottom: 12px; }
   .sim-row { display: flex; gap: 8px; margin-top: 8px; }
   .sim-row input { margin-top: 0; }
-  .log-box { background: #0f172a; font-family: monospace; font-size: 0.82rem; padding: 10px; border-radius: 6px; height: 220px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
+  .log-box { background: #0f172a; font-family: monospace; font-size: 0.82rem; padding: 10px; border-radius: 6px; height: 210px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -69,6 +77,12 @@
 <div class="grid">
   <div class="card">
     <h2>Configurazione Stazione</h2>
+
+    <label>Modalità Operativa</label>
+    <select id="op_mode" onchange="updateModeUI()">
+      <option value="CQ">Chiamata (CQ automatico)</option>
+      <option value="REPLY">Risposta (Ascolto CQ su frequenza)</option>
+    </select>
 
     <label>Mio Nominativo</label>
     <input id="my_call" type="text" value="" placeholder="Inserisci nominativo">
@@ -110,8 +124,12 @@
 
     <label class="check-row">
       <input id="use_mic" type="checkbox" checked>
-      <span>Ascolta da audio/microfono USB</span>
+      <span>Usa ingresso audio/microfono USB</span>
     </label>
+
+    <div class="btn-row">
+      <button id="btn_mon_toggle" class="btn-mon" type="button" onclick="toggleAudioMonitor()">ATTIVA ASCOLTO RX LIVE</button>
+    </div>
 
     <h3>Radio FTDX3000 via WebUSB (CP2105 - Android)</h3>
     <div class="row-2">
@@ -148,10 +166,10 @@
       <button id="btn_test_cat" class="btn-test" type="button" onclick="testWebUSBCat()" disabled>TEST CAT (FA/SM0)</button>
       <button id="btn_test_key" class="btn-test" type="button" onclick="testWebUSBKey()" disabled>TEST KEY (0.2s)</button>
     </div>
-    <div id="usb_status" class="usb-status">WebUSB: Non connesso (modalità simulazione audio)</div>
+    <div id="usb_status" class="usb-status">WebUSB: Non connesso (modalità audio/simulazione)</div>
 
     <div class="btn-row" style="margin-top:16px;">
-      <button class="btn-cq" type="button" onclick="startSystem()">AVVIA CQ</button>
+      <button id="btn_start_main" class="btn-cq" type="button" onclick="startSystem()">AVVIA CQ</button>
       <button class="btn-stop" type="button" onclick="stopSystem()">STOP</button>
     </div>
 
@@ -162,37 +180,50 @@
   </div>
 
   <div class="card">
-    <h2>Monitor QSO Live &amp; Simulatore Risposta</h2>
+    <h2>Monitor Live RX &amp; QSO Automatico</h2>
     <div class="status-bar">
       <div class="badge" id="badge_state">STATO: <b id="st_val">IDLE</b></div>
+      <div class="badge">AUDIO RX: <b id="rx_mon_val">SPENTO</b></div>
       <div class="badge">RX WPM: <b id="wpm_val">20.0</b></div>
-      <div class="badge">RST: <b id="rst_val">599</b></div>
+      <div class="badge">RST/S-MTR: <b id="rst_val">599</b></div>
       <div class="badge">QSO CON: <b id="call_val">-</b></div>
       <div class="badge">TURNO: <b id="turn_val">0</b></div>
     </div>
 
+    <div class="gain-row">
+      <span>Guadagno RX Software:</span>
+      <input id="rx_gain" type="range" min="0.1" max="5.0" step="0.1" value="1.0" oninput="updateGainLabel()">
+      <span id="rx_gain_val" class="gain-val">1.0x</span>
+    </div>
+
     <div class="box-label">
-      <span>Livello Segnale sul Pitch CW (Audio USB / Mic)</span>
-      <span id="tone_led">SILENZIO</span>
+      <span>Livello Ingresso Audio (USB / Mic) — evita la zona rossa</span>
+      <span id="audio_lvl_txt">0%</span>
+    </div>
+    <div class="meter-wrap"><div class="meter-bar meter-audio" id="audio_bar"></div></div>
+
+    <div class="box-label">
+      <span>Livello Segnale sul Pitch CW (Decoder Live)</span>
+      <span id="tone_led">SPENTO</span>
     </div>
     <div class="meter-wrap"><div class="meter-bar" id="meter_bar"></div></div>
 
     <div class="sim-panel">
       <div class="box-label" style="margin-bottom:2px;">
-        <span>Simula Risposta Corrispondente (senza audio)</span>
-        <span style="color:#fbbf24;">Tasto CW o Testo</span>
+        <span>Simula Segnale RX (Tasto Manuale o Testo)</span>
+        <span style="color:#fbbf24;">Funziona anche in modalità Risposta</span>
       </div>
       <button id="cw_key_btn" class="btn-key" type="button">
         TASTO CW MANUALE (Tieni premuto qui o Barra Spaziatrice)
       </button>
       <div class="sim-row">
-        <input id="sim_rx_text" type="text" placeholder="Scrivi risposta corrispondente e premi Invia">
+        <input id="sim_rx_text" type="text" placeholder="Scrivi testo RX simulato e premi Invia">
         <button class="btn-sim" type="button" onclick="sendSimulatedReply()">INVIA</button>
       </div>
     </div>
 
     <div class="box-label">
-      <span>Decoder CW in Tempo Reale (RX)</span>
+      <span>Decoder CW in Tempo Reale (RX Sempre Attivo)</span>
       <a style="color:#38bdf8;cursor:pointer" onclick="clearRxBox()">Pulisci</a>
     </div>
     <div class="rx-box" id="rx_box"></div>
@@ -231,14 +262,25 @@ MORSE_DECODE['-.--.'] = 'KN';
 // ============================================================================
 // 2. SALVATAGGIO PERSISTENTE DEI DATI NEL BROWSER (LOCALSTORAGE)
 // ============================================================================
-const STORAGE_KEY = 'ftdx3000_cw_ai_webusb_v6';
+const STORAGE_KEY = 'ftdx3000_cw_ai_webusb_v7';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const VALUE_FIELDS = [
-  'my_call', 'my_name', 'my_qth', 'station_info',
-  'tx_wpm', 'pitch_hz', 'post_qso_delay',
+  'op_mode', 'my_call', 'my_name', 'my_qth', 'station_info',
+  'tx_wpm', 'pitch_hz', 'post_qso_delay', 'rx_gain',
   'api_key', 'gemini_model', 'cat_baud', 'key_mode'
 ];
 const CHECK_FIELDS = ['use_mic', 'usb_sidetone'];
+
+function updateModeUI() {
+  const mode = document.getElementById('op_mode').value;
+  const btn = document.getElementById('btn_start_main');
+  btn.textContent = (mode === 'REPLY') ? 'AVVIA RISPOSTA' : 'AVVIA CQ';
+}
+
+function updateGainLabel() {
+  const g = parseFloat(document.getElementById('rx_gain').value) || 1.0;
+  document.getElementById('rx_gain_val').textContent = g.toFixed(1) + 'x';
+}
 
 function saveConfig() {
   try {
@@ -255,13 +297,14 @@ function saveConfig() {
 function loadConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('ftdx3000_cw_ai_webusb_v6')
       || localStorage.getItem('ftdx3000_cw_ai_webusb_v5')
       || localStorage.getItem('ftdx3000_cw_ai_webusb_v4');
     if (!raw) return;
     const cfg = JSON.parse(raw);
     VALUE_FIELDS.forEach(id => {
       if (cfg[id] !== undefined && cfg[id] !== null) {
-        if ((id === 'gemini_model' || id === 'post_qso_delay') && !String(cfg[id]).trim()) return;
+        if ((id === 'gemini_model' || id === 'post_qso_delay' || id === 'rx_gain' || id === 'op_mode') && !String(cfg[id]).trim()) return;
         document.getElementById(id).value = cfg[id];
       }
     });
@@ -274,14 +317,17 @@ function loadConfig() {
 function resetConfig() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('ftdx3000_cw_ai_webusb_v6');
     localStorage.removeItem('ftdx3000_cw_ai_webusb_v5');
     localStorage.removeItem('ftdx3000_cw_ai_webusb_v4');
   } catch (e) {}
   VALUE_FIELDS.forEach(id => {
     const el = document.getElementById(id);
-    if (id === 'tx_wpm') el.value = '20';
+    if (id === 'op_mode') el.value = 'CQ';
+    else if (id === 'tx_wpm') el.value = '20';
     else if (id === 'pitch_hz') el.value = '600';
     else if (id === 'post_qso_delay') el.value = '6';
+    else if (id === 'rx_gain') el.value = '1.0';
     else if (id === 'gemini_model') el.value = DEFAULT_MODEL;
     else if (id === 'cat_baud') el.value = '38400';
     else if (id === 'key_mode') el.value = '1:DTR';
@@ -289,11 +335,15 @@ function resetConfig() {
   });
   document.getElementById('use_mic').checked = true;
   document.getElementById('usb_sidetone').checked = false;
+  updateModeUI();
+  updateGainLabel();
   document.getElementById('save_status').textContent = 'Dati azzerati';
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   loadConfig();
+  updateModeUI();
+  updateGainLabel();
   VALUE_FIELDS.forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener('input', saveConfig);
@@ -329,6 +379,7 @@ class CP2105WebUSB {
   constructor() {
     this.device = null;
     this.connected = false;
+    this.catBusy = false;
     this.catIface = 0;
     this.keyIface = 1;
     this.catInEp = null;
@@ -436,7 +487,8 @@ class CP2105WebUSB {
   }
 
   async sendCatQuery(cmd, expectPrefix, timeoutMs = 250) {
-    if (!this.connected || this.catOutEp === null) return null;
+    if (!this.connected || this.catOutEp === null || this.catBusy) return null;
+    this.catBusy = true;
     try {
       this.catRxBuffer = '';
       await this.device.transferOut(this.catOutEp, this.textEncoder.encode(cmd));
@@ -453,6 +505,8 @@ class CP2105WebUSB {
       }
     } catch (e) {
       logEvent(`Errore CAT (${cmd}): ${e.message}`);
+    } finally {
+      this.catBusy = false;
     }
     return null;
   }
@@ -515,6 +569,17 @@ class CP2105WebUSB {
 
 const usbRadio = new CP2105WebUSB();
 
+// Lettura S-Meter in tempo reale in background quando la radio WebUSB è collegata (anche in IDLE)
+setInterval(async () => {
+  if (usbRadio.connected && !isTransmitting && !usbRadio.catBusy) {
+    const catRst = await usbRadio.readSMeterRST();
+    if (catRst) {
+      lastRst = catRst;
+      document.getElementById('rst_val').textContent = catRst;
+    }
+  }
+}, 800);
+
 function updateUSBUI(connected, labelText = '') {
   const st = document.getElementById('usb_status');
   document.getElementById('btn_usb_conn').disabled = connected;
@@ -526,7 +591,7 @@ function updateUSBUI(connected, labelText = '') {
     st.textContent = labelText || 'WebUSB: CP2105 connesso (CAT + Keyer pronti)';
   } else {
     st.className = 'usb-status';
-    st.textContent = 'WebUSB: Non connesso (modalità simulazione audio)';
+    st.textContent = 'WebUSB: Non connesso (modalità audio/simulazione)';
   }
 }
 
@@ -536,6 +601,10 @@ async function connectWebUSB() {
   try {
     await usbRadio.connect(baud);
     updateUSBUI(true, `WebUSB: Connesso (${baud} baud, ${document.getElementById('key_mode').value})`);
+    // Avvia automaticamente l'ascolto e la decodifica live appena colleghi la radio
+    if (document.getElementById('use_mic').checked && !isAudioMonitoring) {
+      await startAudioMonitor();
+    }
   } catch (e) {
     logEvent(`Connessione WebUSB fallita: ${e.message}`);
     updateUSBUI(false);
@@ -577,9 +646,10 @@ window.addEventListener('beforeunload', () => {
 });
 
 // ============================================================================
-// 4. STATO GLOBALE E AUDIO
+// 4. STATO GLOBALE E MONITOR AUDIO SEMPRE ATTIVO
 // ============================================================================
 let isRunning = false;
+let isAudioMonitoring = false;
 let isTransmitting = false;
 let audioCtx = null;
 let micStream = null;
@@ -636,13 +706,34 @@ function setStatus(st) {
   badge.className = cls;
 }
 
+function updateAudioMonitorUI(active) {
+  const btn = document.getElementById('btn_mon_toggle');
+  const lbl = document.getElementById('rx_mon_val');
+  if (active) {
+    btn.textContent = 'FERMA ASCOLTO RX LIVE';
+    btn.className = 'btn-mon-off';
+    lbl.textContent = 'ATTIVO';
+    lbl.style.color = '#22c55e';
+  } else {
+    btn.textContent = 'ATTIVA ASCOLTO RX LIVE';
+    btn.className = 'btn-mon';
+    lbl.textContent = 'SPENTO';
+    lbl.style.color = '#94a3b8';
+    document.getElementById('audio_bar').style.width = '0%';
+    document.getElementById('audio_lvl_txt').textContent = '0%';
+    document.getElementById('meter_bar').style.width = '0%';
+    document.getElementById('tone_led').textContent = 'SPENTO';
+  }
+}
+
 function appendRxChar(ch, ts) {
-  // Evita doppi spazi consecutivi nel buffer di visualizzazione
   if (ch === ' ' && (rxDisplayText.length === 0 || rxDisplayText.endsWith(' '))) {
     return;
   }
-  rxCharBuffer.push({ ch, ts });
-  rxDisplayText = (rxDisplayText + ch).slice(-300);
+  if (isRunning) {
+    rxCharBuffer.push({ ch, ts });
+  }
+  rxDisplayText = (rxDisplayText + ch).slice(-320);
   document.getElementById('rx_box').textContent = rxDisplayText;
 }
 
@@ -664,7 +755,7 @@ async function waitInterruptible(seconds, statusLabel) {
 }
 
 // ============================================================================
-// 5. TRACKING WPM ADATTIVO E DECODER AUDIO (GOERTZEL)
+// 5. TRACKING WPM ADATTIVO E DECODER AUDIO LIVE (SEMPRE ATTIVO)
 // ============================================================================
 function updateAdaptiveWpm(pulseMs) {
   if (pulseMs < 22 || pulseMs > 500) return null;
@@ -685,90 +776,130 @@ function updateAdaptiveWpm(pulseMs) {
   return sym;
 }
 
-function goertzelMag(samples, targetHz, sampleRate) {
+function analyzeAudioBlock(samples, targetHz, sampleRate, gain) {
   const k = Math.floor(0.5 + (samples.length * targetHz) / sampleRate);
   const w = (2.0 * Math.PI / samples.length) * k;
   const coeff = 2.0 * Math.cos(w);
   let sPrev = 0, sPrev2 = 0;
+  let peakAbs = 0;
   for (let i = 0; i < samples.length; i++) {
-    const s = samples[i] + coeff * sPrev - sPrev2;
+    const v = samples[i] * gain;
+    const av = v < 0 ? -v : v;
+    if (av > peakAbs) peakAbs = av;
+    const s = v + coeff * sPrev - sPrev2;
     sPrev2 = sPrev;
     sPrev = s;
   }
-  return Math.sqrt(Math.max(0, sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2)) / samples.length;
+  const mag = Math.sqrt(Math.max(0, sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2)) / samples.length;
+  return { mag, peakAbs };
 }
 
-async function initMicrophone() {
-  ensureAudioContext();
-  micStream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-  });
-  const source = audioCtx.createMediaStreamSource(micStream);
-  processorNode = audioCtx.createScriptProcessor(512, 1, 1);
+async function startAudioMonitor() {
+  if (isAudioMonitoring) return;
+  try {
+    ensureAudioContext();
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    const source = audioCtx.createMediaStreamSource(micStream);
+    processorNode = audioCtx.createScriptProcessor(512, 1, 1);
 
-  processorNode.onaudioprocess = (e) => {
-    const now = performance.now();
-    if (!isRunning || isTransmitting || manualKeyPressed || now < manualKeySuppressMicUntil) {
-      if (isTransmitting) {
-        document.getElementById('meter_bar').style.width = '0%';
-        document.getElementById('tone_led').textContent = 'TX IN CORSO';
+    processorNode.onaudioprocess = (e) => {
+      const now = performance.now();
+      if (!isAudioMonitoring || isTransmitting || manualKeyPressed || now < manualKeySuppressMicUntil) {
+        if (isTransmitting) {
+          document.getElementById('meter_bar').style.width = '0%';
+          document.getElementById('audio_bar').style.width = '0%';
+          document.getElementById('tone_led').textContent = 'TX IN CORSO';
+        }
+        return;
       }
-      return;
-    }
 
-    const samples = e.inputBuffer.getChannelData(0);
-    const pitchHz = parseInt(document.getElementById('pitch_hz').value, 10) || 600;
-    const mag = goertzelMag(samples, pitchHz, audioCtx.sampleRate);
+      const samples = e.inputBuffer.getChannelData(0);
+      const pitchHz = parseInt(document.getElementById('pitch_hz').value, 10) || 600;
+      const rxGain = parseFloat(document.getElementById('rx_gain').value) || 1.0;
+      const { mag, peakAbs } = analyzeAudioBlock(samples, pitchHz, audioCtx.sampleRate, rxGain);
 
-    if (mag < signalPeak * 0.4) {
-      noiseFloor = 0.98 * noiseFloor + 0.02 * mag;
-    }
-    if (mag > noiseFloor * 2.5) {
-      signalPeak = 0.94 * signalPeak + 0.06 * mag;
-    } else {
-      signalPeak = Math.max(noiseFloor * 2.5, signalPeak * 0.998);
-    }
+      // Indicatore livello ingresso audio (USB / Mic) con avviso saturazione
+      const inputPct = Math.min(100, Math.round(peakAbs * 100));
+      const audioBar = document.getElementById('audio_bar');
+      audioBar.style.width = inputPct + '%';
+      audioBar.className = 'meter-bar meter-audio' + (inputPct >= 92 ? ' meter-clip' : '');
+      document.getElementById('audio_lvl_txt').textContent = inputPct >= 92 ? `${inputPct}% SATURO!` : `${inputPct}%`;
 
-    const threshold = noiseFloor + (signalPeak - noiseFloor) * 0.45;
-    const isOn = mag > threshold && mag > 0.003;
-    const durMs = now - stateStartMs;
-
-    const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
-    document.getElementById('meter_bar').style.width = pct + '%';
-    document.getElementById('tone_led').textContent = isOn ? 'TONO RILEVATO' : 'ASCOLTO AUDIO';
-
-    if (isOn && !usbRadio.connected) {
-      const snr = mag / Math.max(0.0005, noiseFloor);
-      const sUnit = Math.min(9, Math.max(5, Math.floor(4 + Math.log2(snr))));
-      lastRst = `5${sUnit}9`;
-      document.getElementById('rst_val').textContent = lastRst;
-    }
-
-    if (isOn && !toneOn) {
-      toneOn = true;
-      stateStartMs = now;
-    } else if (!isOn && toneOn) {
-      toneOn = false;
-      stateStartMs = now;
-      const sym = updateAdaptiveWpm(durMs);
-      if (sym) {
-        currentSymbol += sym;
-        spaceEmitted = false;
+      if (mag < signalPeak * 0.4) {
+        noiseFloor = 0.98 * noiseFloor + 0.02 * mag;
       }
-    } else if (!isOn && !toneOn) {
-      if (currentSymbol && durMs > dotMs * 2.3) {
-        const ch = MORSE_DECODE[currentSymbol] || '?';
-        currentSymbol = '';
-        appendRxChar(ch, now);
-      } else if (!spaceEmitted && durMs > dotMs * 4.8) {
-        spaceEmitted = true;
-        appendRxChar(' ', now);
+      if (mag > noiseFloor * 2.5) {
+        signalPeak = 0.94 * signalPeak + 0.06 * mag;
+      } else {
+        signalPeak = Math.max(noiseFloor * 2.5, signalPeak * 0.998);
       }
-    }
-  };
 
-  source.connect(processorNode);
-  processorNode.connect(audioCtx.destination);
+      const threshold = noiseFloor + (signalPeak - noiseFloor) * 0.45;
+      const isOn = mag > threshold && mag > 0.003;
+      const durMs = now - stateStartMs;
+
+      const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
+      document.getElementById('meter_bar').style.width = pct + '%';
+      document.getElementById('tone_led').textContent = isOn ? 'TONO RILEVATO' : 'ASCOLTO LIVE';
+
+      if (isOn && !usbRadio.connected) {
+        const snr = mag / Math.max(0.0005, noiseFloor);
+        const sUnit = Math.min(9, Math.max(5, Math.floor(4 + Math.log2(snr))));
+        lastRst = `5${sUnit}9`;
+        document.getElementById('rst_val').textContent = lastRst;
+      }
+
+      if (isOn && !toneOn) {
+        toneOn = true;
+        stateStartMs = now;
+      } else if (!isOn && toneOn) {
+        toneOn = false;
+        stateStartMs = now;
+        const sym = updateAdaptiveWpm(durMs);
+        if (sym) {
+          currentSymbol += sym;
+          spaceEmitted = false;
+        }
+      } else if (!isOn && !toneOn) {
+        if (currentSymbol && durMs > dotMs * 2.3) {
+          const ch = MORSE_DECODE[currentSymbol] || '?';
+          currentSymbol = '';
+          appendRxChar(ch, now);
+        } else if (!spaceEmitted && durMs > dotMs * 4.8) {
+          spaceEmitted = true;
+          appendRxChar(' ', now);
+        }
+      }
+    };
+
+    source.connect(processorNode);
+    processorNode.connect(audioCtx.destination);
+    isAudioMonitoring = true;
+    updateAudioMonitorUI(true);
+    logEvent('Ascolto audio RX live avviato (decodifica e livelli attivi).');
+  } catch (e) {
+    isAudioMonitoring = false;
+    updateAudioMonitorUI(false);
+    logEvent(`Ingresso audio non disponibile (${e.message}).`);
+  }
+}
+
+function stopAudioMonitor() {
+  isAudioMonitoring = false;
+  if (processorNode) { processorNode.disconnect(); processorNode = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  updateAudioMonitorUI(false);
+  logEvent('Ascolto audio RX live fermato.');
+}
+
+async function toggleAudioMonitor() {
+  if (isAudioMonitoring) {
+    stopAudioMonitor();
+  } else {
+    await startAudioMonitor();
+  }
 }
 
 // ============================================================================
@@ -818,7 +949,7 @@ function handleKeyUp() {
   manualKeySuppressMicUntil = now + 400;
   document.getElementById('cw_key_btn').classList.remove('pressed');
   document.getElementById('meter_bar').style.width = '0%';
-  document.getElementById('tone_led').textContent = 'ASCOLTO';
+  document.getElementById('tone_led').textContent = isAudioMonitoring ? 'ASCOLTO LIVE' : 'SPENTO';
   stopManualKeyTone();
 
   const sym = updateAdaptiveWpm(durMs);
@@ -869,12 +1000,8 @@ function sendSimulatedReply() {
   const input = document.getElementById('sim_rx_text');
   const txt = input.value.trim().replace(/\s+/g, ' ').toUpperCase();
   if (!txt) return;
-  if (!isRunning) {
-    logEvent('Avvia prima il ciclo CQ per simulare una risposta.');
-    return;
-  }
   if (isTransmitting) {
-    logEvent('Attendi la fine della trasmissione prima di inviare la risposta.');
+    logEvent('Attendi la fine della trasmissione prima di inviare il testo simulato.');
     return;
   }
 
@@ -971,9 +1098,9 @@ async function sendCW(text, wpm) {
 }
 
 // ============================================================================
-// 8. CHIAMATA DIRETTA A GEMINI CON STORICO QSO (CONVERSAZIONALE, MAX 1 MIN)
+// 8. CHIAMATA DIRETTA A GEMINI CON STORICO QSO (CQ & RISPOSTA, MAX 1 MIN)
 // ============================================================================
-async function askGeminiQSO(rxText, rstValue, callerCall, adaptiveWpm, turnNumber) {
+async function askGeminiQSO(rxText, rstValue, callerCall, adaptiveWpm, turnNumber, mode) {
   const apiKey = document.getElementById('api_key').value.trim();
   const modelName = (document.getElementById('gemini_model').value.trim() || DEFAULT_MODEL).replace(/^models\//, '');
   const myCall = document.getElementById('my_call').value.trim().toUpperCase();
@@ -988,11 +1115,23 @@ async function askGeminiQSO(rxText, rstValue, callerCall, adaptiveWpm, turnNumbe
     return { cw_tx: `${callerCall} DE ${myCall} UR RST ${rstValue} 73 <SK>`, qso_finito: true };
   }
 
+  const turno1Rule = (mode === 'REPLY')
+    ? `4. TURNO 1 (MODALITA RISPOSTA A CQ - SEARCH AND POUNCE):
+   - Hai appena risposto al CQ di ${callerCall} chiamandolo con "${callerCall} DE ${myCall} ${myCall} K".
+   - Se nel testo RX l'interlocutore chiede ripetizione (es. QRZ?, AGN?, ?) ripeti il tuo nominativo: "${callerCall} DE ${myCall} ${myCall} K".
+   - Altrimenti ti ha appena dato il suo rapporto/saluto: ringrazialo, conferma di aver ricevuto, dai il tuo saluto, il tuo RST, Nome e QTH:
+     * Se nominativo italiano (I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): "${callerCall} DE ${myCall} R R BUONGIORNO GRAZIE PER RAPPORTO UR RST ${rstValue} ${rstValue} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN" (puoi commentare brevemente cio che ha detto se stai dentro i ${maxChars} caratteri).
+     * Se straniero: "${callerCall} DE ${myCall} R R GM TU FER RPRT UR RST ${rstValue} ${rstValue} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".`
+    : `4. TURNO 1 (MODALITA CHIAMATA CQ):
+   - Hai chiamato CQ e ${callerCall} ti ha risposto.
+   - Se nominativo italiano (I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): rispondi con "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstValue} ${rstValue} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
+   - Se straniero: rispondi con "${callerCall} DE ${myCall} GM UR RST ${rstValue} ${rstValue} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".`;
+
   const sysPrompt = `
 Sei un radioamatore esperto che conduce un vero QSO conversazionale in CW (telegrafia).
 I tuoi dati: Nominativo ${myCall}, Nome ${myName || 'NON SPECIFICATO'}, QTH ${myQth || 'NON SPECIFICATO'}.
 Dettagli stazione: ${stationInfo || 'NON SPECIFICATI'}.
-Interlocutore: ${callerCall}. Turno corrente: ${turnNumber}.
+Interlocutore: ${callerCall}. Modalita: ${mode === 'REPLY' ? 'RISPOSTA A CQ' : 'CHIAMATA CQ'}. Turno corrente: ${turnNumber}.
 
 REGOLE TASSATIVE:
 1. Il testo RX puo arrivare da un decoder audio nel QRM: ricostruisci eventuali lettere errate dal contesto radioamatoriale.
@@ -1001,9 +1140,7 @@ REGOLE TASSATIVE:
    - "qso_finito": booleano.
 3. LUNGHEZZA MASSIMA RIGIDA (MAX 1 MINUTO):
    - Alla velocita attuale di ${Math.round(adaptiveWpm)} WPM, il campo "cw_tx" DEVE essere al massimo di ${maxChars} CARATTERI totali (inclusi spazi e nominativi), per non superare mai 1 minuto di trasmissione.
-4. TURNO 1 (PRIMO PASSAGGIO):
-   - Se nominativo italiano (inizia per I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): rispondi con "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstValue} ${rstValue} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
-   - Se straniero: rispondi con "${callerCall} DE ${myCall} GM UR RST ${rstValue} ${rstValue} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".
+${turno1Rule}
 5. PROSECUZIONE DEL QSO (DAL TURNO 2 IN POI):
    - NON chiudere il QSO dopo lo scambio RST/QTH. Prosegui la conversazione in modo naturale come due radioamatori che chiacchierano.
    - Rispondi a cio che l'interlocutore chiede o comunica, aggiungi un breve dettaglio reale della tua stazione e poni una domanda breve per tenere vivo il dialogo.
@@ -1051,31 +1188,21 @@ REGOLE TASSATIVE:
 }
 
 // ============================================================================
-// 9. MACCHINA A STATI DEL QSO AUTOMATICO
+// 9. MACCHINA A STATI DEL QSO AUTOMATICO (MODALITA CQ E MODALITA RISPOSTA)
 // ============================================================================
 async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
   let buf = '';
   let lastCharTs = performance.now();
-  let lastSmeterPoll = 0;
   const start = performance.now();
 
   while (isRunning && (performance.now() - start < maxWaitMs)) {
     const now = performance.now();
-    if (usbRadio.connected && buf.length > 0 && (now - lastSmeterPoll > 600)) {
-      lastSmeterPoll = now;
-      const catRst = await usbRadio.readSMeterRST();
-      if (catRst) {
-        lastRst = catRst;
-        document.getElementById('rst_val').textContent = catRst;
-      }
-    }
-
     if (rxCharBuffer.length > 0) {
       const item = rxCharBuffer.shift();
       buf += item.ch;
       lastCharTs = item.ts;
       const trimmed = buf.trim();
-      if (trimmed.length > 5 && (trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK') || trimmed.endsWith('<SK>'))) {
+      if (trimmed.length > 5 && /(\bKN|<KN>|\bK|\bBK|<SK>)$/.test(trimmed)) {
         await sleep(700);
         break;
       }
@@ -1089,82 +1216,172 @@ async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
   return buf.replace(/\s+/g, ' ').trim();
 }
 
+async function runAIConversation(caller, initialRxChunk, mode) {
+  let rxChunk = initialRxChunk;
+  let turnNumber = 1;
+
+  while (isRunning) {
+    document.getElementById('turn_val').textContent = turnNumber;
+    setStatus('AI_THINKING');
+
+    const adaptiveWpm = Math.max(12, Math.min(32, rxWpm));
+    const aiRes = await askGeminiQSO(rxChunk, lastRst, caller, adaptiveWpm, turnNumber, mode);
+
+    setStatus('TX_QSO');
+    await sendCW(aiRes.cw_tx, adaptiveWpm);
+
+    if (aiRes.qso_finito || !isRunning) {
+      logEvent(`QSO con ${caller} concluso al turno ${turnNumber}.`);
+      break;
+    }
+
+    turnNumber++;
+    setStatus('RX_QSO');
+    rxCharBuffer = [];
+    rxChunk = await waitForOver(3000, 45000);
+    if (!rxChunk) {
+      logEvent('Silenzio prolungato del corrispondente. Chiusura collegamento.');
+      break;
+    }
+  }
+}
+
 async function qsoLoop() {
   while (isRunning) {
+    const opMode = document.getElementById('op_mode').value;
     const myCall = document.getElementById('my_call').value.trim().toUpperCase();
     const cqWpm = parseInt(document.getElementById('tx_wpm').value, 10) || 20;
 
-    // 1. CHIAMATA CQ
-    setStatus('TX_CQ');
-    document.getElementById('call_val').textContent = '-';
-    document.getElementById('turn_val').textContent = '0';
-    aiHistory = [];
-    await sendCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
-    if (!isRunning) break;
-
-    // 2. ATTESA 3 SECONDI PER RISPOSTA
-    setStatus('RX_WAIT_3S');
-    rxCharBuffer = [];
-    const waitStart = performance.now();
-    let rxChunk = '';
-    let caller = null;
-
-    while (isRunning && (performance.now() - waitStart < 3000 || manualKeyPressed || manualSymbol.length > 0)) {
-      if (rxCharBuffer.length > 0) {
-        while (rxCharBuffer.length > 0) rxChunk += rxCharBuffer.shift().ch;
-        if (rxChunk.trim().length >= 3) {
-          const trimmed = rxChunk.trim();
-          const alreadyEnded = trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK');
-          if (!alreadyEnded) {
-            rxChunk += await waitForOver(2000, 15000);
-          }
-          const match = rxChunk.toUpperCase().match(/DE\s+([A-Z0-9\/]{3,10})/);
-          if (match) caller = match[1];
-          break;
-        }
-      }
-      await sleep(80);
-    }
-
-    if (!caller) continue;
-
-    // 3. QSO CONVERSAZIONALE CON IA
-    document.getElementById('call_val').textContent = caller;
-    logEvent(`Agganciato ${caller}! Avvio QSO conversazionale con IA...`);
-    let turnNumber = 1;
-
-    while (isRunning) {
-      document.getElementById('turn_val').textContent = turnNumber;
-      setStatus('AI_THINKING');
-
-      const adaptiveWpm = Math.max(12, Math.min(32, rxWpm));
-      const aiRes = await askGeminiQSO(rxChunk, lastRst, caller, adaptiveWpm, turnNumber);
-
-      setStatus('TX_QSO');
-      await sendCW(aiRes.cw_tx, adaptiveWpm);
-
-      if (aiRes.qso_finito || !isRunning) {
-        logEvent(`QSO con ${caller} concluso al turno ${turnNumber}.`);
-        break;
-      }
-
-      turnNumber++;
-      setStatus('RX_QSO');
-      rxCharBuffer = [];
-      rxChunk = await waitForOver(3000, 45000);
-      if (!rxChunk) {
-        logEvent('Silenzio prolungato del corrispondente. Chiusura collegamento.');
-        break;
-      }
-    }
-
-    // 4. PAUSA DI QUALCHE SECONDO PRIMA DI RIPRENDERE IL CQ
-    if (isRunning) {
-      const postDelay = Math.max(1, parseInt(document.getElementById('post_qso_delay').value, 10) || 6);
-      logEvent(`Attesa ${postDelay} secondi prima di ripartire in CQ...`);
+    if (opMode === 'REPLY') {
+      // ======================================================================
+      // MODALITA RISPOSTA (SINTONIZZATO SU QUALCUNO CHE CHIAMA CQ)
+      // ======================================================================
+      setStatus('RX_ASCOLTO_CQ');
       document.getElementById('call_val').textContent = '-';
       document.getElementById('turn_val').textContent = '0';
-      await waitInterruptible(postDelay, 'PAUSA_POST_QSO');
+      aiHistory = [];
+      rxCharBuffer = [];
+      logEvent('Modalità RISPOSTA: in ascolto di una chiamata CQ sulla frequenza...');
+
+      let cqBuf = '';
+      let caller = null;
+
+      while (isRunning && !caller) {
+        if (rxCharBuffer.length > 0) {
+          while (rxCharBuffer.length > 0) cqBuf += rxCharBuffer.shift().ch;
+          cqBuf = cqBuf.slice(-200);
+          const norm = cqBuf.replace(/\s+/g, ' ').toUpperCase();
+
+          // Cerca pattern CQ ... DE <nominativo>
+          const partialMatch = norm.match(/\bCQ\b(?:\s+[A-Z0-9]{1,5}){0,4}\s+DE\s+([A-Z0-9\/]{3,12})/);
+          if (partialMatch) {
+            const trimmed = norm.trim();
+            const alreadyEnded = /(\bKN|<KN>|\bK|\bBK)$/.test(trimmed);
+            if (!alreadyEnded) {
+              const tail = await waitForOver(1800, 14000);
+              if (tail) cqBuf = (cqBuf + ' ' + tail).slice(-240);
+            }
+            const fullNorm = cqBuf.replace(/\s+/g, ' ').toUpperCase();
+            const fullMatch = fullNorm.match(/\bCQ\b[\s\S]*?\bDE\s+([A-Z0-9\/]{3,12})/);
+            if (fullMatch) {
+              const cand = fullMatch[1].replace(/[^A-Z0-9\/]/g, '');
+              if (cand.length >= 3 && cand !== myCall) {
+                caller = cand;
+              } else {
+                cqBuf = '';
+              }
+            }
+          }
+        }
+        await sleep(80);
+      }
+
+      if (!isRunning || !caller) break;
+
+      // 1. Risponde al CQ con procedura operativa CW standard adattando i WPM
+      document.getElementById('call_val').textContent = caller;
+      const replyWpm = Math.max(12, Math.min(32, rxWpm));
+      logEvent(`Rilevato CQ di ${caller} (${replyWpm.toFixed(1)} WPM). Invio risposta...`);
+
+      setStatus('TX_RISPOSTA_CQ');
+      await sendCW(`${caller} DE ${myCall} ${myCall} K`, replyWpm);
+      if (!isRunning) break;
+
+      // 2. Attende che il chiamante ricambi con il suo rapporto
+      setStatus('RX_QSO');
+      rxCharBuffer = [];
+      const firstReply = await waitForOver(2800, 30000);
+      if (!isRunning) break;
+
+      if (!firstReply) {
+        logEvent(`Nessuna risposta da ${caller}. Torno in ascolto CQ.`);
+        continue;
+      }
+
+      // 3. Prosegue il QSO completo con l'IA
+      logEvent(`Risposta ricevuta da ${caller}! Avvio QSO conversazionale con IA...`);
+      await runAIConversation(caller, firstReply, 'REPLY');
+
+      if (isRunning) {
+        const postDelay = Math.max(1, parseInt(document.getElementById('post_qso_delay').value, 10) || 6);
+        logEvent(`Attesa ${postDelay} secondi a fine QSO...`);
+        document.getElementById('call_val').textContent = '-';
+        document.getElementById('turn_val').textContent = '0';
+        await waitInterruptible(postDelay, 'PAUSA_POST_QSO');
+      }
+
+      // Termina la sessione di risposta (mantenendo attivo l'ascolto live) per non richiamare la stessa stazione
+      logEvent('QSO in modalità RISPOSTA completato. Cambia frequenza e premi AVVIA RISPOSTA per il prossimo CQ.');
+      isRunning = false;
+      break;
+    } else {
+      // ======================================================================
+      // MODALITA CHIAMATA CQ AUTOMATICA
+      // ======================================================================
+      setStatus('TX_CQ');
+      document.getElementById('call_val').textContent = '-';
+      document.getElementById('turn_val').textContent = '0';
+      aiHistory = [];
+      await sendCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
+      if (!isRunning) break;
+
+      setStatus('RX_WAIT_3S');
+      rxCharBuffer = [];
+      const waitStart = performance.now();
+      let rxChunk = '';
+      let caller = null;
+
+      while (isRunning && (performance.now() - waitStart < 3000 || manualKeyPressed || manualSymbol.length > 0)) {
+        if (rxCharBuffer.length > 0) {
+          while (rxCharBuffer.length > 0) rxChunk += rxCharBuffer.shift().ch;
+          if (rxChunk.trim().length >= 3) {
+            const trimmed = rxChunk.trim();
+            const alreadyEnded = /(\bKN|<KN>|\bK|\bBK)$/.test(trimmed);
+            if (!alreadyEnded) {
+              const tail = await waitForOver(2000, 15000);
+              if (tail) rxChunk = (rxChunk + ' ' + tail);
+            }
+            const match = rxChunk.toUpperCase().match(/\bDE\s+([A-Z0-9\/]{3,12})/);
+            if (match && match[1] !== myCall) caller = match[1];
+            break;
+          }
+        }
+        await sleep(80);
+      }
+
+      if (!caller) continue;
+
+      document.getElementById('call_val').textContent = caller;
+      logEvent(`Agganciato ${caller}! Avvio QSO conversazionale con IA...`);
+      await runAIConversation(caller, rxChunk.replace(/\s+/g, ' ').trim(), 'CQ');
+
+      if (isRunning) {
+        const postDelay = Math.max(1, parseInt(document.getElementById('post_qso_delay').value, 10) || 6);
+        logEvent(`Attesa ${postDelay} secondi prima di ripartire in CQ...`);
+        document.getElementById('call_val').textContent = '-';
+        document.getElementById('turn_val').textContent = '0';
+        await waitInterruptible(postDelay, 'PAUSA_POST_QSO');
+      }
     }
   }
   setStatus('IDLE');
@@ -1176,22 +1393,15 @@ async function startSystem() {
 
   const myCall = document.getElementById('my_call').value.trim();
   if (!myCall) {
-    alert('Inserisci almeno il tuo nominativo prima di avviare il CQ.');
+    alert('Inserisci almeno il tuo nominativo prima di avviare.');
     return;
   }
 
   ensureAudioContext();
   const useMic = document.getElementById('use_mic').checked;
 
-  if (useMic) {
-    try {
-      await initMicrophone();
-      logEvent('Ingresso audio attivo. Avvio ciclo CQ...');
-    } catch (e) {
-      logEvent(`Audio/Mic non disponibile (${e.message}). Avvio in modalità simulatore.`);
-    }
-  } else {
-    logEvent('Modalità senza ingresso audio. Avvio ciclo CQ...');
+  if (useMic && !isAudioMonitoring) {
+    await startAudioMonitor();
   }
 
   isRunning = true;
@@ -1205,16 +1415,8 @@ async function stopSystem() {
   if (usbRadio.connected) {
     await usbRadio.releaseAllLines();
   }
-  if (processorNode) { processorNode.disconnect(); processorNode = null; }
-  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-  if (manualOsc) {
-    try { manualOsc.stop(); manualOsc.disconnect(); } catch (e) {}
-    manualOsc = null;
-    manualGain = null;
-  }
-  if (audioCtx) { audioCtx.close(); audioCtx = null; }
   setStatus('IDLE');
-  logEvent('Sistema fermato.');
+  logEvent('Ciclo automatico fermato (ascolto RX live lasciato attivo).');
 }
 </script>
 </body>
