@@ -17,6 +17,7 @@
   }
   textarea { resize: vertical; min-height: 50px; font-size: 0.85rem; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .check-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; color: #cbd5e1; cursor: pointer; }
   .check-row input { width: auto; margin: 0; }
   .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
@@ -42,11 +43,20 @@
   .badge { background: #0f172a; padding: 7px 10px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.86rem; }
   .tx-active { border-color: #ef4444; color: #fca5a5; }
   .rx-active { border-color: #22c55e; color: #86efac; }
+  .wait-active { border-color: #f59e0b; color: #fde68a; }
   .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 14px; overflow: hidden; margin-top: 5px; margin-bottom: 12px; }
   .meter-bar { height: 100%; width: 0%; background: #22c55e; transition: width 0.05s linear; }
   .box-label { display: flex; justify-content: space-between; font-size: 0.83rem; color: #94a3b8; margin-bottom: 4px; }
-  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.18rem; padding: 12px; border-radius: 6px; min-height: 52px; word-wrap: break-word; margin-bottom: 12px; border: 1px solid #1e293b; }
-  .tx-box { background: #020617; color: #f87171; font-family: monospace; font-size: 1.08rem; padding: 12px; border-radius: 6px; min-height: 40px; word-wrap: break-word; margin-bottom: 12px; border: 1px solid #1e293b; }
+  .rx-box {
+    background: #020617; color: #22c55e; font-family: monospace; font-size: 1.18rem;
+    padding: 12px; border-radius: 6px; min-height: 52px; margin-bottom: 12px;
+    border: 1px solid #1e293b; white-space: pre-wrap; word-break: break-word; letter-spacing: 0.03em;
+  }
+  .tx-box {
+    background: #020617; color: #f87171; font-family: monospace; font-size: 1.08rem;
+    padding: 12px; border-radius: 6px; min-height: 40px; margin-bottom: 12px;
+    border: 1px solid #1e293b; white-space: pre-wrap; word-break: break-word; letter-spacing: 0.03em;
+  }
   .sim-panel { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px; margin-bottom: 12px; }
   .sim-row { display: flex; gap: 8px; margin-top: 8px; }
   .sim-row input { margin-top: 0; }
@@ -77,14 +87,18 @@
     <label>Info Stazione &amp; Meteo (per la conversazione IA)</label>
     <textarea id="station_info" placeholder="Radio, potenza, antenna, meteo..."></textarea>
 
-    <div class="row-2">
+    <div class="row-3">
       <div>
-        <label>WPM Iniziale CQ</label>
+        <label>WPM CQ</label>
         <input id="tx_wpm" type="number" value="20" min="10" max="35">
       </div>
       <div>
-        <label>Pitch CW (Hz)</label>
+        <label>Pitch (Hz)</label>
         <input id="pitch_hz" type="number" value="600" min="300" max="1200">
+      </div>
+      <div>
+        <label>Pausa QSO (s)</label>
+        <input id="post_qso_delay" type="number" value="6" min="1" max="30">
       </div>
     </div>
 
@@ -172,14 +186,14 @@
         TASTO CW MANUALE (Tieni premuto qui o Barra Spaziatrice)
       </button>
       <div class="sim-row">
-        <input id="sim_rx_text" type="text" placeholder="Scrivi risposta corrispondente (es. DE ... KN) e premi Invia">
+        <input id="sim_rx_text" type="text" placeholder="Scrivi risposta corrispondente e premi Invia">
         <button class="btn-sim" type="button" onclick="sendSimulatedReply()">INVIA</button>
       </div>
     </div>
 
     <div class="box-label">
       <span>Decoder CW in Tempo Reale (RX)</span>
-      <a style="color:#38bdf8;cursor:pointer" onclick="document.getElementById('rx_box').innerText=''">Pulisci</a>
+      <a style="color:#38bdf8;cursor:pointer" onclick="clearRxBox()">Pulisci</a>
     </div>
     <div class="rx-box" id="rx_box"></div>
 
@@ -217,9 +231,13 @@ MORSE_DECODE['-.--.'] = 'KN';
 // ============================================================================
 // 2. SALVATAGGIO PERSISTENTE DEI DATI NEL BROWSER (LOCALSTORAGE)
 // ============================================================================
-const STORAGE_KEY = 'ftdx3000_cw_ai_webusb_v5';
+const STORAGE_KEY = 'ftdx3000_cw_ai_webusb_v6';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const VALUE_FIELDS = ['my_call', 'my_name', 'my_qth', 'station_info', 'tx_wpm', 'pitch_hz', 'api_key', 'gemini_model', 'cat_baud', 'key_mode'];
+const VALUE_FIELDS = [
+  'my_call', 'my_name', 'my_qth', 'station_info',
+  'tx_wpm', 'pitch_hz', 'post_qso_delay',
+  'api_key', 'gemini_model', 'cat_baud', 'key_mode'
+];
 const CHECK_FIELDS = ['use_mic', 'usb_sidetone'];
 
 function saveConfig() {
@@ -229,19 +247,21 @@ function saveConfig() {
     CHECK_FIELDS.forEach(id => { cfg[id] = document.getElementById(id).checked; });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
     const s = document.getElementById('save_status');
-    s.innerText = 'Dati salvati';
-    setTimeout(() => { s.innerText = 'Dati salvati automaticamente'; }, 1200);
+    s.textContent = 'Dati salvati';
+    setTimeout(() => { s.textContent = 'Dati salvati automaticamente'; }, 1200);
   } catch (e) {}
 }
 
 function loadConfig() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ftdx3000_cw_ai_webusb_v4');
+    const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('ftdx3000_cw_ai_webusb_v5')
+      || localStorage.getItem('ftdx3000_cw_ai_webusb_v4');
     if (!raw) return;
     const cfg = JSON.parse(raw);
     VALUE_FIELDS.forEach(id => {
       if (cfg[id] !== undefined && cfg[id] !== null) {
-        if (id === 'gemini_model' && !cfg[id].trim()) return;
+        if ((id === 'gemini_model' || id === 'post_qso_delay') && !String(cfg[id]).trim()) return;
         document.getElementById(id).value = cfg[id];
       }
     });
@@ -254,12 +274,14 @@ function loadConfig() {
 function resetConfig() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('ftdx3000_cw_ai_webusb_v5');
     localStorage.removeItem('ftdx3000_cw_ai_webusb_v4');
   } catch (e) {}
   VALUE_FIELDS.forEach(id => {
     const el = document.getElementById(id);
     if (id === 'tx_wpm') el.value = '20';
     else if (id === 'pitch_hz') el.value = '600';
+    else if (id === 'post_qso_delay') el.value = '6';
     else if (id === 'gemini_model') el.value = DEFAULT_MODEL;
     else if (id === 'cat_baud') el.value = '38400';
     else if (id === 'key_mode') el.value = '1:DTR';
@@ -267,7 +289,7 @@ function resetConfig() {
   });
   document.getElementById('use_mic').checked = true;
   document.getElementById('usb_sidetone').checked = false;
-  document.getElementById('save_status').innerText = 'Dati azzerati';
+  document.getElementById('save_status').textContent = 'Dati azzerati';
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -288,7 +310,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   if (!('usb' in navigator)) {
     const st = document.getElementById('usb_status');
-    st.innerText = 'WebUSB non supportato da questo browser (usa Chrome Android su HTTPS)';
+    st.textContent = 'WebUSB non supportato da questo browser (usa Chrome Android su HTTPS)';
     document.getElementById('btn_usb_conn').disabled = true;
   } else {
     navigator.usb.addEventListener('disconnect', (ev) => {
@@ -501,10 +523,10 @@ function updateUSBUI(connected, labelText = '') {
   document.getElementById('btn_test_key').disabled = !connected;
   if (connected) {
     st.className = 'usb-status usb-ok';
-    st.innerText = labelText || 'WebUSB: CP2105 connesso (CAT + Keyer pronti)';
+    st.textContent = labelText || 'WebUSB: CP2105 connesso (CAT + Keyer pronti)';
   } else {
     st.className = 'usb-status';
-    st.innerText = 'WebUSB: Non connesso (modalità simulazione audio)';
+    st.textContent = 'WebUSB: Non connesso (modalità simulazione audio)';
   }
 }
 
@@ -532,7 +554,7 @@ async function testWebUSBCat() {
   const rst = await usbRadio.readSMeterRST();
   if (rst) {
     lastRst = rst;
-    document.getElementById('rst_val').innerText = rst;
+    document.getElementById('rst_val').textContent = rst;
   }
   logEvent(`TEST CAT -> Frequenza: ${fa || 'nessuna risposta'} | S-Meter RST: ${rst || 'nessuna risposta'}`);
 }
@@ -566,6 +588,7 @@ let processorNode = null;
 let rxWpm = 20.0;
 let lastRst = '599';
 let rxCharBuffer = [];
+let rxDisplayText = '';
 let aiHistory = [];
 
 let dotMs = 60.0;
@@ -599,23 +622,46 @@ function ensureAudioContext() {
 function logEvent(msg) {
   const ts = new Date().toLocaleTimeString('it-IT');
   const lb = document.getElementById('log_box');
-  lb.innerText += `[${ts}] ${msg}\n`;
+  lb.textContent += `[${ts}] ${msg}\n`;
   lb.scrollTop = lb.scrollHeight;
 }
 
 function setStatus(st) {
-  document.getElementById('st_val').innerText = st;
+  document.getElementById('st_val').textContent = st;
   const badge = document.getElementById('badge_state');
-  badge.className = 'badge' + (st.startsWith('TX') ? ' tx-active' : st.startsWith('RX') ? ' rx-active' : '');
+  let cls = 'badge';
+  if (st.startsWith('TX')) cls += ' tx-active';
+  else if (st.startsWith('RX')) cls += ' rx-active';
+  else if (st.startsWith('PAUSA')) cls += ' wait-active';
+  badge.className = cls;
 }
 
 function appendRxChar(ch, ts) {
+  // Evita doppi spazi consecutivi nel buffer di visualizzazione
+  if (ch === ' ' && (rxDisplayText.length === 0 || rxDisplayText.endsWith(' '))) {
+    return;
+  }
   rxCharBuffer.push({ ch, ts });
-  const box = document.getElementById('rx_box');
-  box.innerText = (box.innerText + ch).slice(-250);
+  rxDisplayText = (rxDisplayText + ch).slice(-300);
+  document.getElementById('rx_box').textContent = rxDisplayText;
+}
+
+function clearRxBox() {
+  rxDisplayText = '';
+  document.getElementById('rx_box').textContent = '';
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function waitInterruptible(seconds, statusLabel) {
+  const totalSec = Math.max(1, Math.round(seconds));
+  for (let remaining = totalSec; remaining > 0 && isRunning; remaining--) {
+    setStatus(`${statusLabel} (${remaining}s)`);
+    for (let step = 0; step < 10 && isRunning; step++) {
+      await sleep(100);
+    }
+  }
+}
 
 // ============================================================================
 // 5. TRACKING WPM ADATTIVO E DECODER AUDIO (GOERTZEL)
@@ -635,7 +681,7 @@ function updateAdaptiveWpm(pulseMs) {
     sym = '-';
   }
   rxWpm = Math.round((1200.0 / dotMs) * 10) / 10;
-  document.getElementById('wpm_val').innerText = rxWpm.toFixed(1);
+  document.getElementById('wpm_val').textContent = rxWpm.toFixed(1);
   return sym;
 }
 
@@ -665,7 +711,7 @@ async function initMicrophone() {
     if (!isRunning || isTransmitting || manualKeyPressed || now < manualKeySuppressMicUntil) {
       if (isTransmitting) {
         document.getElementById('meter_bar').style.width = '0%';
-        document.getElementById('tone_led').innerText = 'TX IN CORSO';
+        document.getElementById('tone_led').textContent = 'TX IN CORSO';
       }
       return;
     }
@@ -689,13 +735,13 @@ async function initMicrophone() {
 
     const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
     document.getElementById('meter_bar').style.width = pct + '%';
-    document.getElementById('tone_led').innerText = isOn ? 'TONO RILEVATO' : 'ASCOLTO AUDIO';
+    document.getElementById('tone_led').textContent = isOn ? 'TONO RILEVATO' : 'ASCOLTO AUDIO';
 
     if (isOn && !usbRadio.connected) {
       const snr = mag / Math.max(0.0005, noiseFloor);
       const sUnit = Math.min(9, Math.max(5, Math.floor(4 + Math.log2(snr))));
       lastRst = `5${sUnit}9`;
-      document.getElementById('rst_val').innerText = lastRst;
+      document.getElementById('rst_val').textContent = lastRst;
     }
 
     if (isOn && !toneOn) {
@@ -714,7 +760,7 @@ async function initMicrophone() {
         const ch = MORSE_DECODE[currentSymbol] || '?';
         currentSymbol = '';
         appendRxChar(ch, now);
-      } else if (!spaceEmitted && durMs > dotMs * 5.5) {
+      } else if (!spaceEmitted && durMs > dotMs * 4.8) {
         spaceEmitted = true;
         appendRxChar(' ', now);
       }
@@ -756,10 +802,10 @@ function handleKeyDown() {
   manualKeyStartMs = performance.now();
   manualKeySuppressMicUntil = manualKeyStartMs + 500;
   lastRst = '599';
-  document.getElementById('rst_val').innerText = lastRst;
+  document.getElementById('rst_val').textContent = lastRst;
   document.getElementById('cw_key_btn').classList.add('pressed');
   document.getElementById('meter_bar').style.width = '100%';
-  document.getElementById('tone_led').innerText = 'TASTO MANUALE';
+  document.getElementById('tone_led').textContent = 'TASTO MANUALE';
   startManualKeyTone();
 }
 
@@ -772,7 +818,7 @@ function handleKeyUp() {
   manualKeySuppressMicUntil = now + 400;
   document.getElementById('cw_key_btn').classList.remove('pressed');
   document.getElementById('meter_bar').style.width = '0%';
-  document.getElementById('tone_led').innerText = 'ASCOLTO';
+  document.getElementById('tone_led').textContent = 'ASCOLTO';
   stopManualKeyTone();
 
   const sym = updateAdaptiveWpm(durMs);
@@ -790,7 +836,7 @@ setInterval(() => {
     const ch = MORSE_DECODE[manualSymbol] || '?';
     manualSymbol = '';
     appendRxChar(ch, now);
-  } else if (!manualSpaceEmitted && idleMs > dotMs * 5.5) {
+  } else if (!manualSpaceEmitted && idleMs > dotMs * 4.8) {
     manualSpaceEmitted = true;
     appendRxChar(' ', now);
   }
@@ -821,7 +867,7 @@ window.addEventListener('keyup', (e) => {
 
 function sendSimulatedReply() {
   const input = document.getElementById('sim_rx_text');
-  const txt = input.value.trim().toUpperCase();
+  const txt = input.value.trim().replace(/\s+/g, ' ').toUpperCase();
   if (!txt) return;
   if (!isRunning) {
     logEvent('Avvia prima il ciclo CQ per simulare una risposta.');
@@ -833,9 +879,12 @@ function sendSimulatedReply() {
   }
 
   lastRst = '599';
-  document.getElementById('rst_val').innerText = lastRst;
+  document.getElementById('rst_val').textContent = lastRst;
   const now = performance.now();
   logEvent(`RX SIMULATO DA TESTO: ${txt}`);
+  if (rxDisplayText.length > 0 && !rxDisplayText.endsWith(' ')) {
+    appendRxChar(' ', now);
+  }
   for (const ch of (txt + ' ')) {
     appendRxChar(ch, now);
   }
@@ -850,14 +899,17 @@ async function sendCW(text, wpm) {
   const useUsbKey = usbRadio.connected;
   const playAudio = !useUsbKey || document.getElementById('usb_sidetone').checked;
 
+  const cleanText = text.replace(/\s+/g, ' ').trim().toUpperCase();
   const txBox = document.getElementById('tx_box');
-  txBox.innerText = '';
-  const estSeconds = Math.round((text.length * 10) / (wpm * 50 / 60));
-  logEvent(`TX CW [${useUsbKey ? 'WebUSB' : 'AUDIO'}] (${Math.round(wpm)} WPM, ~${estSeconds}s): ${text}`);
+  let txDisplayText = '';
+  txBox.textContent = '';
+
+  const estSeconds = Math.round((cleanText.length * 10) / (wpm * 50 / 60));
+  logEvent(`TX CW [${useUsbKey ? 'WebUSB' : 'AUDIO'}] (${Math.round(wpm)} WPM, ~${estSeconds}s): ${cleanText}`);
 
   const dotSec = 1.2 / Math.max(10, Math.min(35, wpm));
   const pitchHz = parseInt(document.getElementById('pitch_hz').value, 10) || 600;
-  const tokens = text.toUpperCase().match(/<[A-Z]+>|./g) || [];
+  const tokens = cleanText.match(/<[A-Z]+>|./g) || [];
 
   let osc = null;
   let gain = null;
@@ -882,7 +934,8 @@ async function sendCW(text, wpm) {
         logEvent('Limite 1 minuto raggiunto: chiusura passaggio.');
         break;
       }
-      txBox.innerText += tok;
+      txDisplayText += tok;
+      txBox.textContent = txDisplayText;
 
       if (tok === ' ') {
         await sleep(dotSec * 4 * 1000);
@@ -944,7 +997,7 @@ Interlocutore: ${callerCall}. Turno corrente: ${turnNumber}.
 REGOLE TASSATIVE:
 1. Il testo RX puo arrivare da un decoder audio nel QRM: ricostruisci eventuali lettere errate dal contesto radioamatoriale.
 2. Rispondi SOLO in JSON valido con chiavi:
-   - "cw_tx": stringa CW in MAIUSCOLO. Usa <AR>, <BT>, <SK> tra maggiore/minore senza spazi interni se servono.
+   - "cw_tx": stringa CW in MAIUSCOLO con SPAZI REGOLARI tra tutte le parole. Usa <AR>, <BT>, <SK> tra maggiore/minore senza spazi interni se servono.
    - "qso_finito": booleano.
 3. LUNGHEZZA MASSIMA RIGIDA (MAX 1 MINUTO):
    - Alla velocita attuale di ${Math.round(adaptiveWpm)} WPM, il campo "cw_tx" DEVE essere al massimo di ${maxChars} CARATTERI totali (inclusi spazi e nominativi), per non superare mai 1 minuto di trasmissione.
@@ -1013,7 +1066,7 @@ async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
       const catRst = await usbRadio.readSMeterRST();
       if (catRst) {
         lastRst = catRst;
-        document.getElementById('rst_val').innerText = catRst;
+        document.getElementById('rst_val').textContent = catRst;
       }
     }
 
@@ -1033,7 +1086,7 @@ async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
       await sleep(80);
     }
   }
-  return buf.trim();
+  return buf.replace(/\s+/g, ' ').trim();
 }
 
 async function qsoLoop() {
@@ -1043,8 +1096,8 @@ async function qsoLoop() {
 
     // 1. CHIAMATA CQ
     setStatus('TX_CQ');
-    document.getElementById('call_val').innerText = '-';
-    document.getElementById('turn_val').innerText = '0';
+    document.getElementById('call_val').textContent = '-';
+    document.getElementById('turn_val').textContent = '0';
     aiHistory = [];
     await sendCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
     if (!isRunning) break;
@@ -1076,12 +1129,12 @@ async function qsoLoop() {
     if (!caller) continue;
 
     // 3. QSO CONVERSAZIONALE CON IA
-    document.getElementById('call_val').innerText = caller;
+    document.getElementById('call_val').textContent = caller;
     logEvent(`Agganciato ${caller}! Avvio QSO conversazionale con IA...`);
     let turnNumber = 1;
 
     while (isRunning) {
-      document.getElementById('turn_val').innerText = turnNumber;
+      document.getElementById('turn_val').textContent = turnNumber;
       setStatus('AI_THINKING');
 
       const adaptiveWpm = Math.max(12, Math.min(32, rxWpm));
@@ -1100,9 +1153,18 @@ async function qsoLoop() {
       rxCharBuffer = [];
       rxChunk = await waitForOver(3000, 45000);
       if (!rxChunk) {
-        logEvent('Silenzio prolungato del corrispondente. Torno in CQ.');
+        logEvent('Silenzio prolungato del corrispondente. Chiusura collegamento.');
         break;
       }
+    }
+
+    // 4. PAUSA DI QUALCHE SECONDO PRIMA DI RIPRENDERE IL CQ
+    if (isRunning) {
+      const postDelay = Math.max(1, parseInt(document.getElementById('post_qso_delay').value, 10) || 6);
+      logEvent(`Attesa ${postDelay} secondi prima di ripartire in CQ...`);
+      document.getElementById('call_val').textContent = '-';
+      document.getElementById('turn_val').textContent = '0';
+      await waitInterruptible(postDelay, 'PAUSA_POST_QSO');
     }
   }
   setStatus('IDLE');
