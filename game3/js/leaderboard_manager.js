@@ -1096,7 +1096,12 @@ window.fetchAndRenderCustomContestLeaderboard = async function(requestedIdx = 0)
 
             const players = await Promise.all(playerPromises);
 
-            players.sort((a, b) => (Number(b.score) - Number(a.score)) || (Number(b.wpm) - Number(a.wpm)));
+            if (isCharsMode) {
+                // Nelle Sfide a Caratteri Singoli (Ad oltranza), vince prima chi raggiunge la velocita WPM di picco piu alta!
+                players.sort((a, b) => (Number(b.wpm || b.peakWpm || 0) - Number(a.wpm || a.peakWpm || 0)) || (Number(b.score) - Number(a.score)));
+            } else {
+                players.sort((a, b) => (Number(b.score) - Number(a.score)) || (Number(b.wpm) - Number(a.wpm)));
+            }
 
             let html = htmlHeader + `
                 <table class="leaderboard-table" style="width:100%; border-collapse:collapse; font-size:0.85em;">
