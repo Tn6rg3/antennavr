@@ -2,14 +2,15 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<title>Test CW Auto-QSO IA (Solo Browser + Microfono)</title>
+<title>CW Auto-QSO IA Conversazionale (Test Mic)</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
-  .grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; max-width: 1140px; margin: auto; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; max-width: 1160px; margin: auto; }
   .card { background: #1e293b; padding: 18px; border-radius: 10px; border: 1px solid #334155; }
   h2 { margin-top: 0; font-size: 1.1rem; color: #38bdf8; }
   label { display: block; font-size: 0.85rem; margin-top: 10px; color: #94a3b8; }
-  input { width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; }
+  input, textarea { width: 100%; padding: 8px; margin-top: 4px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+  textarea { resize: vertical; min-height: 54px; font-size: 0.85rem; }
   .btn-row { display: flex; gap: 10px; margin-top: 16px; }
   button { flex: 1; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: opacity 0.2s; }
   button:hover { opacity: 0.9; }
@@ -17,14 +18,14 @@
   .btn-stop { background: #ef4444; color: #fff; }
   .save-note { font-size: 0.78rem; color: #64748b; margin-top: 10px; display: flex; justify-content: space-between; }
   .save-note a { color: #38bdf8; cursor: pointer; text-decoration: none; }
-  .status-bar { display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
-  .badge { background: #0f172a; padding: 8px 12px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.92rem; }
+  .status-bar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+  .badge { background: #0f172a; padding: 8px 11px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 0.9rem; }
   .tx-active { border-color: #ef4444; color: #fca5a5; }
   .rx-active { border-color: #22c55e; color: #86efac; }
   .meter-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 6px; height: 14px; overflow: hidden; margin-top: 6px; margin-bottom: 14px; }
   .meter-bar { height: 100%; width: 0%; background: #22c55e; transition: width 0.05s linear; }
   .box-label { display: flex; justify-content: space-between; font-size: 0.85rem; color: #94a3b8; margin-bottom: 4px; }
-  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.25rem; padding: 14px; border-radius: 6px; min-height: 64px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
+  .rx-box { background: #020617; color: #22c55e; font-family: monospace; font-size: 1.25rem; padding: 14px; border-radius: 6px; min-height: 60px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
   .tx-box { background: #020617; color: #f87171; font-family: monospace; font-size: 1.15rem; padding: 12px; border-radius: 6px; min-height: 44px; word-wrap: break-word; margin-bottom: 14px; border: 1px solid #1e293b; }
   .log-box { background: #0f172a; font-family: monospace; font-size: 0.84rem; padding: 12px; border-radius: 6px; height: 270px; overflow-y: auto; white-space: pre-wrap; border: 1px solid #334155; }
 </style>
@@ -34,9 +35,11 @@
 <div class="grid">
   <div class="card">
     <h2>Configurazione Stazione (Test Mic)</h2>
-    <label>Mio Nominativo</label><input id="my_call" value="">
-    <label>Nome</label><input id="my_name" value="">
-    <label>QTH</label><input id="my_qth" value="">
+    <label>Mio Nominativo</label><input id="my_call" value="IU3XYZ">
+    <label>Nome</label><input id="my_name" value="MARCO">
+    <label>QTH</label><input id="my_qth" value="TRENTO">
+    <label>Info Stazione &amp; Meteo (per la conversazione IA)</label>
+    <textarea id="station_info">RIG YAESU FTDX3000 100W, ANT DIPOLO FILARE, WX SERENO 18C</textarea>
     <label>WPM Iniziale CQ</label><input id="tx_wpm" type="number" value="20" min="10" max="35">
     <label>Tono CW Ascolto/TX (Pitch Hz)</label><input id="pitch_hz" type="number" value="600" min="300" max="1200">
     <label>Gemini API Key</label><input id="api_key" type="password" placeholder="AIza...">
@@ -56,8 +59,9 @@
     <div class="status-bar">
       <div class="badge" id="badge_state">STATO: <b id="st_val">IDLE</b></div>
       <div class="badge">RX WPM: <b id="wpm_val">20.0</b></div>
-      <div class="badge">RST STIMATO: <b id="rst_val">599</b></div>
+      <div class="badge">RST: <b id="rst_val">599</b></div>
       <div class="badge">QSO CON: <b id="call_val">-</b></div>
+      <div class="badge">TURNO: <b id="turn_val">0</b></div>
     </div>
 
     <div class="box-label">
@@ -66,13 +70,16 @@
     </div>
     <div class="meter-wrap"><div class="meter-bar" id="meter_bar"></div></div>
 
-    <div class="box-label"><span>Decoder CW in Tempo Reale (RX dal Microfono)</span><a style="color:#38bdf8;cursor:pointer" onclick="document.getElementById('rx_box').innerText=''">Pulisci</a></div>
+    <div class="box-label">
+      <span>Decoder CW in Tempo Reale (RX dal Microfono)</span>
+      <a style="color:#38bdf8;cursor:pointer" onclick="document.getElementById('rx_box').innerText=''">Pulisci</a>
+    </div>
     <div class="rx-box" id="rx_box"></div>
 
-    <div class="box-label"><span>Trasmissione Simulata (TX Audio + CAT Virtuale)</span></div>
+    <div class="box-label"><span>Trasmissione Simulata (Max ~1 min per passaggio)</span></div>
     <div class="tx-box" id="tx_box"></div>
 
-    <div class="box-label"><span>Log Operazioni &amp; Risposte IA</span></div>
+    <div class="box-label"><span>Log Operazioni &amp; Conversazione IA</span></div>
     <div class="log-box" id="log_box"></div>
   </div>
 </div>
@@ -89,6 +96,7 @@ const MORSE_ENCODE = {
   'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
   '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
   '8': '---..', '9': '----.', '/': '-..-.', '?': '..--..', '=': '-...-',
+  ',': '--..--', '.': '.-.-.-',
   '<AR>': '.-.-.', '<BT>': '-...-', '<SK>': '...-.-', '<KN>': '-.--.'
 };
 const MORSE_DECODE = {};
@@ -102,8 +110,8 @@ MORSE_DECODE['-.--.'] = 'KN';
 // ============================================================================
 // 2. SALVATAGGIO CONFIGURAZIONE IN LOCALSTORAGE
 // ============================================================================
-const STORAGE_KEY = 'cw_ai_browser_test_v1';
-const FIELDS = ['my_call', 'my_name', 'my_qth', 'tx_wpm', 'pitch_hz', 'api_key'];
+const STORAGE_KEY = 'cw_ai_browser_test_v2';
+const FIELDS = ['my_call', 'my_name', 'my_qth', 'station_info', 'tx_wpm', 'pitch_hz', 'api_key'];
 
 function saveConfig() {
   const cfg = {};
@@ -148,7 +156,7 @@ let processorNode = null;
 
 let rxWpm = 20.0;
 let lastRst = '599';
-let rxCharBuffer = []; // Coda caratteri decodificati { ch, ts }
+let rxCharBuffer = [];
 let aiHistory = [];
 
 function logEvent(msg) {
@@ -192,7 +200,7 @@ function goertzelMag(samples, targetHz, sampleRate) {
 }
 
 function updateAdaptiveWpm(pulseMs) {
-  if (pulseMs < 22 || pulseMs > 450) return null; // Filtro anti-QRM / rumori brevi
+  if (pulseMs < 22 || pulseMs > 450) return null;
   const thresh = (dotMs + dashMs) / 2.0;
   const alpha = 0.25;
   let sym = '.';
@@ -216,7 +224,6 @@ async function initMicrophone() {
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
   });
   const source = audioCtx.createMediaStreamSource(micStream);
-  // 512 campioni a 48kHz = ~10.6ms per blocco
   processorNode = audioCtx.createScriptProcessor(512, 1, 1);
 
   processorNode.onaudioprocess = (e) => {
@@ -230,7 +237,6 @@ async function initMicrophone() {
     const pitchHz = parseInt(document.getElementById('pitch_hz').value) || 600;
     const mag = goertzelMag(samples, pitchHz, audioCtx.sampleRate);
 
-    // Adattamento dinamico soglia rumore / segnale
     if (mag < signalPeak * 0.4) {
       noiseFloor = 0.98 * noiseFloor + 0.02 * mag;
     }
@@ -245,7 +251,6 @@ async function initMicrophone() {
     const now = performance.now();
     const durMs = now - stateStartMs;
 
-    // Aggiorna barra grafica e stima RST da SNR
     const pct = Math.min(100, Math.round((mag / Math.max(0.02, signalPeak)) * 100));
     document.getElementById('meter_bar').style.width = pct + '%';
     document.getElementById('tone_led').innerText = isOn ? 'TONO RILEVATO' : 'ASCOLTO';
@@ -291,19 +296,19 @@ function appendRxChar(ch, ts) {
 }
 
 // ============================================================================
-// 5. TRASMISSIONE SIMULATA CON SIDETONE AUDIO WEB AUDIO API
+// 5. TRASMISSIONE SIMULATA CON SIDETONE AUDIO (MAX 60 SECONDI)
 // ============================================================================
 async function sendSimulatedCW(text, wpm) {
   isTransmitting = true;
   const txBox = document.getElementById('tx_box');
   txBox.innerText = '';
-  logEvent(`TX CW (${Math.round(wpm)} WPM): ${text}`);
+  const estSeconds = Math.round((text.length * 10) / (wpm * 50 / 60));
+  logEvent(`TX CW (${Math.round(wpm)} WPM, ~${estSeconds}s): ${text}`);
 
   const dotSec = 1.2 / Math.max(10, Math.min(35, wpm));
   const pitchHz = parseInt(document.getElementById('pitch_hz').value) || 600;
   const tokens = text.toUpperCase().match(/<[A-Z]+>|./g) || [];
 
-  // Oscillatore per far sentire il CW dalle casse del PC
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = 'sine';
@@ -313,9 +318,16 @@ async function sendSimulatedCW(text, wpm) {
   gain.connect(audioCtx.destination);
   osc.start();
 
+  const txStart = performance.now();
+
   try {
     for (const tok of tokens) {
       if (!isRunning) break;
+      // Taglio di sicurezza assoluto a 60 secondi
+      if (performance.now() - txStart > 60000) {
+        logEvent('Limite 1 minuto raggiunto: chiusura passaggio.');
+        break;
+      }
       txBox.innerText += tok;
 
       if (tok === ' ') {
@@ -339,19 +351,23 @@ async function sendSimulatedCW(text, wpm) {
     gain.gain.value = 0;
     osc.stop();
     osc.disconnect();
-    await sleep(250); // Attende fine eco nella stanza prima di riaprire il microfono
+    await sleep(250);
     isTransmitting = false;
   }
 }
 
 // ============================================================================
-// 6. CHIAMATA DIRETTA ALL'API GOOGLE GEMINI CON STORICO QSO
+// 6. CHIAMATA DIRETTA A GEMINI CON STORICO E QSO CONVERSAZIONALE (< 1 MINUTO)
 // ============================================================================
-async function askGeminiQSO(rxText, rstStimato, callerCall) {
+async function askGeminiQSO(rxText, rstStimato, callerCall, adaptiveWpm, turnNumber) {
   const apiKey = document.getElementById('api_key').value.trim();
   const myCall = document.getElementById('my_call').value.trim().toUpperCase();
   const myName = document.getElementById('my_name').value.trim().toUpperCase();
   const myQth = document.getElementById('my_qth').value.trim().toUpperCase();
+  const stationInfo = document.getElementById('station_info').value.trim().toUpperCase();
+
+  // Calcola il limite massimo di caratteri per restare sicuramente sotto 1 minuto (~45-55 sec)
+  const maxChars = Math.max(55, Math.floor(adaptiveWpm * 4.5));
 
   if (!apiKey) {
     logEvent('ATTENZIONE: Gemini API Key non inserita, uso risposta base.');
@@ -359,24 +375,33 @@ async function askGeminiQSO(rxText, rstStimato, callerCall) {
   }
 
   const sysPrompt = `
-Sei un operatore radioamatore in CW (telegrafia).
-I tuoi dati: Nominativo ${myCall}, Nome ${myName}, QTH ${myQth}, Radio FTDX3000.
-Il corrispondente è ${callerCall}.
+Sei un radioamatore esperto che fa un vero QSO conversazionale in CW (telegrafia).
+I tuoi dati: Nominativo ${myCall}, Nome ${myName}, QTH ${myQth}.
+Dettagli tua stazione: ${stationInfo}.
+Interlocutore: ${callerCall}. Siamo al turno numero ${turnNumber} del QSO.
 
 REGOLE TASSATIVE:
-1. Il testo RX arriva da un decoder audio nel QRM: ricostruisci eventuali lettere errate dal contesto.
+1. Il testo RX proviene da un decoder audio: ricostruisci eventuali lettere errate dal contesto radioamatoriale.
 2. Rispondi SOLO in JSON valido con chiavi:
    - "cw_tx": stringa CW in MAIUSCOLO. Usa <AR>, <BT>, <SK> tra maggiore/minore senza spazi interni se servono.
-   - "qso_finito": true solo quando stai inviando il saluto finale 73 <SK>.
-3. PRIMO PASSAGGIO:
+   - "qso_finito": booleano.
+3. LUNGHEZZA MASSIMA RIGIDA (MAX 1 MINUTO):
+   - Alla velocita attuale di ${Math.round(adaptiveWpm)} WPM, il campo "cw_tx" DEVE essere al massimo di ${maxChars} CARATTERI (inclusi spazi e nominativi), cosi da non superare mai 1 minuto di trasmissione.
+4. TURNO 1 (PRIMO PASSAGGIO):
    - Se nominativo italiano (inizia per I, IK, IZ, IU, IW, IN3, IV3, IT9, IS0): dai "${callerCall} DE ${myCall} BUONGIORNO UR RST ${rstStimato} ${rstStimato} NOME ${myName} ${myName} QTH ${myQth} ${myQth} HAI CAPITO? ${callerCall} DE ${myCall} KN".
    - Se straniero: dai "${callerCall} DE ${myCall} GM UR RST ${rstStimato} ${rstStimato} NAME ${myName} ${myName} QTH ${myQth} ${myQth} HW? ${callerCall} DE ${myCall} KN".
-4. PASSAGGI SUCCESSIVI: Mantieni lo storico, rispondi in modo conciso e naturale in CW alle sue info (RIG, ANT, WX, nome, QTH) e chiudi con 73 <SK> quando appropriato.
+5. PROSECUZIONE DEL QSO (DAL TURNO 2 IN POI):
+   - NON chiudere il QSO dopo lo scambio RST/QTH! Prosegui la conversazione in modo naturale e amichevole come due radioamatori che chiacchierano in aria.
+   - Rispondi puntualmente a tutto cio che l'interlocutore ti dice o ti chiede (radio, antenna, meteo, lavoro, zona, ecc.), condividi brevemente qualcosa della tua stazione (${stationInfo}) e fagli una domanda breve per continuare il dialogo (es. HW WX?, CHE RIG USI?, HW LONG IN CW?).
+   - Usa la lingua dell'interlocutore (italiano con abbreviazioni CW per italiani, inglese CW per stranieri).
+   - Chiudi sempre il turno con "${callerCall} DE ${myCall} KN".
+6. QUANDO CHIUDERE ("qso_finito": true):
+   - Imposta "qso_finito": true SOLO quando l'interlocutore saluta o indica chiaramente di voler chiudere (es. scrive 73, SK, QRT, CL, CIAO, GRAZIE DI TUTTO). In quel caso saluta cordialmente e chiudi con "73 ${callerCall} DE ${myCall} <SK>".
 `;
 
   aiHistory.push({
     role: 'user',
-    parts: [{ text: `RX DECODER: ${rxText} | SEGNALE S-METER: ${rstStimato}` }]
+    parts: [{ text: `TURNO ${turnNumber} | RX DECODER: ${rxText} | S-METER: ${rstStimato}` }]
   });
 
   try {
@@ -389,7 +414,7 @@ REGOLE TASSATIVE:
         contents: aiHistory,
         generationConfig: {
           responseMimeType: 'application/json',
-          temperature: 0.25
+          temperature: 0.4
         }
       })
     });
@@ -412,7 +437,7 @@ REGOLE TASSATIVE:
 // ============================================================================
 // 7. MACCHINA A STATI DEL QSO AUTOMATICO
 // ============================================================================
-async function waitForOver(silenceTimeoutMs = 2400, maxWaitMs = 25000) {
+async function waitForOver(silenceTimeoutMs = 2500, maxWaitMs = 45000) {
   let buf = '';
   let lastCharTs = performance.now();
   const start = performance.now();
@@ -423,7 +448,7 @@ async function waitForOver(silenceTimeoutMs = 2400, maxWaitMs = 25000) {
       buf += item.ch;
       lastCharTs = item.ts;
       const trimmed = buf.trim();
-      if (trimmed.length > 5 && (trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK'))) {
+      if (trimmed.length > 5 && (trimmed.endsWith('KN') || trimmed.endsWith('<KN>') || trimmed.endsWith(' K') || trimmed.endsWith('BK') || trimmed.endsWith('<SK>'))) {
         await sleep(900);
         break;
       }
@@ -445,6 +470,7 @@ async function qsoLoop() {
     // 1. CHIAMATA CQ
     setStatus('TX_CQ');
     document.getElementById('call_val').innerText = '-';
+    document.getElementById('turn_val').innerText = '0';
     aiHistory = [];
     await sendSimulatedCW(`CQ CQ DE ${myCall} ${myCall} <AR> K`, cqWpm);
     if (!isRunning) break;
@@ -469,28 +495,33 @@ async function qsoLoop() {
       await sleep(80);
     }
 
-    if (!caller) continue; // Nessuna risposta -> richiama CQ
+    if (!caller) continue;
 
-    // 3. QSO AUTOMATICO CON IA
+    // 3. QSO CONVERSAZIONALE CON IA
     document.getElementById('call_val').innerText = caller;
-    logEvent(`Agganciato ${caller}! Avvio QSO con IA...`);
+    logEvent(`Agganciato ${caller}! Avvio QSO conversazionale con IA...`);
+    let turnNumber = 1;
 
     while (isRunning) {
+      document.getElementById('turn_val').innerText = turnNumber;
       setStatus('AI_THINKING');
-      const aiRes = await askGeminiQSO(rxChunk, lastRst, caller);
 
       const adaptiveWpm = Math.max(12, Math.min(32, rxWpm));
+      const aiRes = await askGeminiQSO(rxChunk, lastRst, caller, adaptiveWpm, turnNumber);
+
       setStatus('TX_QSO');
       await sendSimulatedCW(aiRes.cw_tx, adaptiveWpm);
 
       if (aiRes.qso_finito || !isRunning) {
-        logEvent(`QSO con ${caller} completato.`);
+        logEvent(`QSO con ${caller} concluso al turno ${turnNumber}.`);
         break;
       }
 
+      turnNumber++;
       setStatus('RX_QSO');
       rxCharBuffer = [];
-      rxChunk = await waitForOver(2800, 35000);
+      // Attesa estesa (fino a 45s) per dare tempo all'interlocutore di chiacchierare
+      rxChunk = await waitForOver(3000, 45000);
       if (!rxChunk) {
         logEvent('Silenzio prolungato del corrispondente. Torno in CQ.');
         break;
