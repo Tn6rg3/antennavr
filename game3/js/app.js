@@ -4,7 +4,7 @@
 
 const BOT_USERNAME = "cwappgame_bot";
 const WEBAPP_NAME = "cwgame";
-const APP_VERSION = "20261117.323";
+const APP_VERSION = "20261216.326";
 
 // URL della Web App di Google Apps Script per la validazione identità (Letto dinamicamente da Firebase Config)
 let VALIDATION_SERVER_URL = window.VALIDATION_SERVER_URL || "";
@@ -4271,8 +4271,20 @@ window.approveTutor = function(reqId, uid, name) {
 
 // --- SFIDA GIORNALIERA ---
 if (els.btnPlayDailyNow) {
-    els.btnPlayDailyNow.onclick = () => {
+    els.btnPlayDailyNow.onclick = async () => {
         if (els.dailyChallengeModal) els.dailyChallengeModal.style.display = 'none';
+
+        const today = window.getLocalDateString();
+
+        // CONTROLLO MULTI-DISPOSITIVO / SCHEDA IN TEMPO REALE SU FIREBASE
+        if (db && window.myId) {
+            try {
+                const attSnap = await db.ref(`users/${window.myId}/daily_challenge_attempt/${today}`).once('value');
+                if (attSnap.exists() && attSnap.val() && (attSnap.val().played || attSnap.val().completed)) {
+                    return alert("🏆 Hai già avviato o completato la Sfida Giornaliera di oggi sul tuo account (da un altro dispositivo o scheda del browser)!");
+                }
+            } catch(e) {}
+        }
 
         // Reset preventivo per evitare conflitti con altre modalità (es. corso)
         window.resetGameState();
