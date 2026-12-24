@@ -1291,52 +1291,73 @@
         return s.length > 0 ? `<${tag}:${s.length}>${s} ` : "";
     }
 
-    function buildActivityAdif(logs, extraKeyNight = false) {
-        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:11>LogRadioPro\n<ADIF_VER:5>3.1.4\n<EOH>\n\n";
-        logs.forEach(q => {
-            const qsoDate = (q.date || "").trim().replace(/-/g, "");
-            const qsoTimeOn = (q.timeOn || "").trim().replace(/:/g, "");
-            const qsoTimeOff = (q.timeOff || q.timeOn || "").trim().replace(/:/g, "");
-            let row = "";
-            row += formatAdifTag("QSO_DATE", qsoDate);
-            row += formatAdifTag("TIME_ON", qsoTimeOn);
-            row += formatAdifTag("TIME_OFF", qsoTimeOff);
-            row += formatAdifTag("CALL", q.call);
-            row += formatAdifTag("BAND", q.band);
-            row += formatAdifTag("MODE", q.mode);
-            row += formatAdifTag("RST_SENT", q.rstS);
-            row += formatAdifTag("RST_RCVD", q.rstR);
-            if (extraKeyNight) {
-                row += formatAdifTag("APP_KEYNIGHT_TYPE", q.keyType);
-            }
-            row += formatAdifTag("COMMENT", q.note);
-            adif += row + "<EOR>\n";
-        });
-        return adif;
+    function buildActivityAdif(logs, extraKeyNight = false, includeHeader = true) {
+    let adif = includeHeader
+        ? "Generato da Log Radio Pro Live Editor\n<PROGRAMID:11>LogRadioPro\n<ADIF_VER:5>3.1.4\n<EOH>\n\n"
+        : "<EOH>";
+    logs.forEach(q => {
+        const qsoDate = (q.date || "").trim().replace(/-/g, "");
+        const qsoTimeOn = (q.timeOn || "").trim().replace(/:/g, "");
+        const qsoTimeOff = (q.timeOff || q.timeOn || "").trim().replace(/:/g, "");
+        let row = "";
+        row += formatAdifTag("QSO_DATE", qsoDate);
+        row += formatAdifTag("TIME_ON", qsoTimeOn);
+        row += formatAdifTag("TIME_OFF", qsoTimeOff);
+        row += formatAdifTag("CALL", q.call);
+        row += formatAdifTag("BAND", q.band);
+        row += formatAdifTag("MODE", q.mode);
+        row += formatAdifTag("RST_SENT", q.rstS);
+        row += formatAdifTag("RST_RCVD", q.rstR);
+        if (extraKeyNight) {
+            row += formatAdifTag("APP_KEYNIGHT_TYPE", q.keyType);
+        }
+        row += formatAdifTag("COMMENT", q.note);
+        adif += row + "<EOR>\n";
+    });
+    return adif;
+}
+
+async function sendAdifToServer({
+    url,
+    fields,
+    fileFieldName = 'adif_file',
+    fileName,
+    adifContent = null,
+    asUrlEncoded = false,
+    sendMode,
+    label
+}) {
+    if (!/^https?:\/\//i.test(url)) {
+        return alert("URL server non valido! Deve iniziare con https:// o http://");
     }
 
-    async function sendAdifToServer({ url, fields, fileFieldName = 'adif_file', fileName, adifContent, sendMode, label }) {
-        if (!/^https?:\/\//i.test(url)) {
-            return alert("URL server non valido! Deve iniziare con https:// o http://");
-        }
+    if (sendMode === 'form') {
+        try {
+            const form = document.getElementById('externalUploadForm');
+            form.innerHTML = '';
+            form.action = url;
+            form.enctype = asUrlEncoded
+                ? 'application/x-www-form-urlencoded'
+                : 'multipart/form-data';
 
-        const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
-
-        if (sendMode === 'form') {
-            // Invio tramite form HTML nativo in nuova scheda: evita il blocco CORS e mostra la risposta reale del server
-            try {
-                const form = document.getElementById('externalUploadForm');
-                form.innerHTML = '';
-                form.action = url;
-
-                Object.entries(fields).forEach(([key, val]) => {
+            Object.entries(fields).forEach(([key, val]) => {
+                const strVal = String(val);
+                if (strVal.includes('\n')) {
+                    const ta = document.createElement('textarea');
+                    ta.name = key;
+                    ta.value = strVal;
+                    form.appendChild(ta);
+                } else {
                     const input = document.createElement('input');
                     input.type = 'hidden';
                     input.name = key;
-                    input.value = val;
+                    input.value = strVal;
                     form.appendChild(input);
-                });
+                }
+            });
 
+            if (!asUrlEncoded && adifContent !== null) {
+                const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
                 const fileInput = document.createElement('input');
                 fileInput.type = 'file';
                 fileInput.name = fileFieldName;
@@ -1344,53 +1365,64 @@
                 dt.items.add(adifFile);
                 fileInput.files = dt.files;
                 form.appendChild(fileInput);
-
-                form.submit();
-                showToast(`Invio ${label} aperto in una nuova scheda!`);
-            } catch (err) {
-                alert("Il browser non supporta l'invio automatico tramite form: " + err.message + "\nProva il pulsante \"Invia in background (no-cors)\".");
             }
-            return;
-        }
 
-        // Modalità background (no-cors): evita Failed to fetch ma la risposta è opaca e non leggibile da JS
-        if (!confirm(`Invio silenzioso al server ${label}.\nNota: senza header CORS sul server la pagina non può leggere la conferma.\n\nProcedere?`)) return;
-        try {
-            const formData = new FormData();
-            Object.entries(fields).forEach(([key, val]) => formData.append(key, val));
-            formData.append(fileFieldName, adifFile);
-
-            await fetch(url, { method: 'POST', mode: 'no-cors', body: formData });
-            alert(`⚠️ Richiesta inviata al server ${label} (modalità no-cors).\n\nIl browser non può leggere la risposta perché il server non espone l'header CORS.\nVerifica sul sito che il log risulti caricato prima di riprovare.`);
-        } catch (e) {
-            alert("❌ Errore di rete durante l'invio: " + e.message);
+            form.submit();
+            showToast(`Invio ${label} aperto in una nuova scheda!`);
+        } catch (err) {
+            alert("Il browser non supporta l'invio automatico tramite form: " + err.message + "\nProva il pulsante \"Invia in background (no-cors)\".");
         }
+        return;
     }
 
-    async function uploadXmasLog(sendMode = 'form') {
-        saveUserData();
-        const call = document.getElementById('xmasCall').value.trim().toUpperCase();
-        const email = document.getElementById('xmasEmail').value.trim();
-        const catEl = document.querySelector('input[name="xmasCategory"]:checked');
-        const cat = catEl ? catEl.value : "1";
-        const catName = cat === "1" ? "Rookie" : "Senior";
-        const url = document.getElementById('xmasUrl').value.trim();
+    if (!confirm(`Invio silenzioso al server ${label}.\nNota: senza header CORS sul server la pagina non può leggere la conferma.\n\nProcedere?`)) return;
+    try {
+        let body;
+        if (asUrlEncoded) {
+            body = new URLSearchParams();
+            Object.entries(fields).forEach(([key, val]) => body.append(key, String(val)));
+        } else {
+            body = new FormData();
+            Object.entries(fields).forEach(([key, val]) => body.append(key, val));
+            if (adifContent !== null) {
+                const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
+                body.append(fileFieldName, adifFile);
+            }
+        }
 
-        if (!call || !email) return alert("Compila Nominativo ed Email!");
-        const logs = db[currentLog] || [];
-        if (logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
-
-        const adif = buildActivityAdif(logs, false);
-        await sendAdifToServer({
-            url,
-            fields: { call: call, email: email, category: catName },
-            fileFieldName: 'adif',
-            fileName: `${call}_Xmas.adi`,
-            adifContent: adif,
-            sendMode,
-            label: "Xmas"
-        });
+        await fetch(url, { method: 'POST', mode: 'no-cors', body });
+        alert(`⚠️ Richiesta inviata al server ${label} (modalità no-cors).\n\nIl browser non può leggere la risposta perché il server non espone l'header CORS.\nVerifica sul sito che il log risulti caricato prima di riprovare.`);
+    } catch (e) {
+        alert("❌ Errore di rete durante l'invio: " + e.message);
     }
+}
+
+async function uploadXmasLog(sendMode = 'form') {
+    saveUserData();
+    const call = document.getElementById('xmasCall').value.trim().toUpperCase();
+    const email = document.getElementById('xmasEmail').value.trim();
+    const catEl = document.querySelector('input[name="xmasCategory"]:checked');
+    const categoryId = catEl ? catEl.value : "1"; // "1" = ROOKIE, "2" = SENIOR
+    const url = document.getElementById('xmasUrl').value.trim();
+
+    if (!call || !email) return alert("Compila Nominativo ed Email!");
+    const logs = db[currentLog] || [];
+    if (logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
+
+    const adif = buildActivityAdif(logs, false, false);
+    await sendAdifToServer({
+        url,
+        fields: {
+            call: call,
+            email: email,
+            adif: adif,
+            category_id: categoryId
+        },
+        asUrlEncoded: true,
+        sendMode,
+        label: "Xmas"
+    });
+}
 
     async function uploadKeyNightLog(sendMode = 'form') {
         saveUserData();
