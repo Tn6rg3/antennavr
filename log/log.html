@@ -252,7 +252,11 @@
         <div class="xmas-header" onclick="toggleXmasSettings()"><span>🎅 XMAS ACTIVITY / SETTINGS</span><span id="xmasArrow">▼</span></div>
         <div id="xmasContent" class="xmas-content">
             <div class="row"><div class="col"><label>IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label>LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
-            <label>CATEGORIA</label><div class="radio-group"><label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label><label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>SENIOR</span></label></div>
+            <label>CATEGORIA</label>
+            <div class="radio-group">
+                <label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label>
+                <label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>SENIOR</span></label>
+            </div>
             <label>SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2026/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
             <button type="button" class="btn-xmas-upload" onclick="uploadXmasLog('form')">📤 INVIA LOG ORA (Apre risposta server)</button>
             <button type="button" class="btn-grey" style="width:100%; margin-top:6px; padding:8px; font-size:0.9em;" onclick="uploadXmasLog('nocors')">📨 Invia in background (no-cors, senza conferma)</button>
@@ -1379,7 +1383,7 @@
         const adif = buildActivityAdif(logs, false);
         await sendAdifToServer({
             url,
-            fields: { callsign: call, email: email, category: catName },
+            fields: { call: call, email: email, category: catName },
             fileName: `${call}_Xmas.adi`,
             adifContent: adif,
             sendMode,
@@ -1418,7 +1422,7 @@
         if (!currentViewBlob) return alert("Nessuna immagine!");
         const url = URL.createObjectURL(currentViewBlob);
         const win = window.open('', '_blank');
-        win.document.write(`<html><head><title>Stampa QSL</title><style>body { margin:0; display:flex; justify-content:center; align-items:center; height:100vh; } img { width: 15cm; height: 10.5cm; object-fit: contain; } @media print { @page { size: 150mm 105mm; margin: 0; } body { margin: 0; } img { width: 150mm; height: 10.5mm; } }</style></head><body><img src="${url}" onload="window.print(); window.close();"></body></html>`);
+        win.document.write(`<html><head><title>Stampa QSL</title><style>body { margin:0; display:flex; justify-content:center; align-items:center; height:100vh; } img { width: 15cm; height: 10.5cm; object-fit: contain; } @media print { @page { size: 150mm 105mm; margin: 0; } body { margin: 0; } img { width: 150mm; height: 105mm; } }</style></head><body><img src="${url}" onload="window.print(); window.close();"></body></html>`);
         win.document.close();
     }
 
