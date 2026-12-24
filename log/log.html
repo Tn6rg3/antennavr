@@ -251,8 +251,8 @@
         <div class="xmas-header" onclick="toggleXmasSettings()"><span>🎅 XMAS ACTIVITY / SETTINGS</span><span id="xmasArrow">▼</span></div>
         <div id="xmasContent" class="xmas-content">
             <div class="row"><div class="col"><label>IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label>LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
-            <label>CATEGORIA</label><div class="radio-group"><label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label><label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>OPEN</span></label></div>
-            <label>SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2025/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
+            <label>CATEGORIA</label><div class="radio-group"><label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label><label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>SENIOR</span></label></div>
+            <label>SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2026/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
             <button class="btn-xmas-upload" onclick="uploadXmasLog()">📤 INVIA LOG ORA</button>
         </div>
     </div>
@@ -1272,7 +1272,7 @@
     
     async function uploadXmasLog() {
         saveUserData();
-        const call = document.getElementById('xmasCall').value.trim().toUpperCase(); const email = document.getElementById('xmasEmail').value.trim(); const cat = document.querySelector('input[name="xmasCategory"]:checked').value; const catName = cat === "1" ? "Rookie" : "Open"; const url = document.getElementById('xmasUrl').value.trim();
+        const call = document.getElementById('xmasCall').value.trim().toUpperCase(); const email = document.getElementById('xmasEmail').value.trim(); const cat = document.querySelector('input[name="xmasCategory"]:checked').value; const catName = cat === "1" ? "Rookie" : "Senior"; const url = document.getElementById('xmasUrl').value.trim();
         if(!call || !email) return alert("Compila Nominativo ed Email!"); const logs = db[currentLog] || []; if(logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
         let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:13>LogRadioPro\n<EOH>\n\n";
         logs.forEach(q => { let qsoDate = (q.date||"").replace(/-/g, ""); let qsoTime = (q.timeOn||"").replace(/:/g, ""); let row = `<QSO_DATE:${qsoDate.length}>${qsoDate} <TIME_ON:${qsoTime.length}>${qsoTime} <CALL:${(q.call||"").length}>${q.call} <BAND:${(q.band||"").length}>${q.band} <MODE:${(q.mode||"").length}>${q.mode} <RST_SENT:${(q.rstS||"").length}>${q.rstS} <RST_RCVD:${(q.rstR||"").length}>${q.rstR} `; let note = (q.note || "").trim(); if (note) row += `<COMMENT:${note.length}>${note} `; adif += row + "<EOR>\n"; });
