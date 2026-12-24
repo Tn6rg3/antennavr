@@ -1315,7 +1315,7 @@
         return adif;
     }
 
-    async function sendAdifToServer({ url, fields, fileName, adifContent, sendMode, label }) {
+    async function sendAdifToServer({ url, fields, fileFieldName = 'adif_file', fileName, adifContent, sendMode, label }) {
         if (!/^https?:\/\//i.test(url)) {
             return alert("URL server non valido! Deve iniziare con https:// o http://");
         }
@@ -1339,7 +1339,7 @@
 
                 const fileInput = document.createElement('input');
                 fileInput.type = 'file';
-                fileInput.name = 'adif_file';
+                fileInput.name = fileFieldName;
                 const dt = new DataTransfer();
                 dt.items.add(adifFile);
                 fileInput.files = dt.files;
@@ -1358,7 +1358,7 @@
         try {
             const formData = new FormData();
             Object.entries(fields).forEach(([key, val]) => formData.append(key, val));
-            formData.append("adif_file", adifFile);
+            formData.append(fileFieldName, adifFile);
 
             await fetch(url, { method: 'POST', mode: 'no-cors', body: formData });
             alert(`⚠️ Richiesta inviata al server ${label} (modalità no-cors).\n\nIl browser non può leggere la risposta perché il server non espone l'header CORS.\nVerifica sul sito che il log risulti caricato prima di riprovare.`);
@@ -1384,6 +1384,7 @@
         await sendAdifToServer({
             url,
             fields: { call: call, email: email, category: catName },
+            fileFieldName: 'adif',
             fileName: `${call}_Xmas.adi`,
             adifContent: adif,
             sendMode,
