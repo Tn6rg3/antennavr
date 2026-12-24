@@ -8,6 +8,7 @@
     <!-- TAG PER WEB APP (PWA) -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2c3e50">
+    <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
@@ -98,7 +99,7 @@
         @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
         @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
         
-        .btn-xmas-upload { background: #b03a2e; color: white; width: 100%; font-size: 1.1em; padding: 12px; border: 2px solid #f1c40f; margin-top: 10px; font-weight: bold; text-transform: uppercase; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .btn-xmas-upload { background: #b03a2e; color: white; width: 100%; font-size: 1.05em; padding: 12px; border: 2px solid #f1c40f; margin-top: 10px; font-weight: bold; text-transform: uppercase; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
         .btn-xmas-upload:hover { background: #922b21; }
         #xmasPanel { display: none; margin-bottom: 15px; border-radius: 8px; overflow: hidden; border: 2px solid #c0392b; }
         .xmas-header { background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
@@ -253,7 +254,9 @@
             <div class="row"><div class="col"><label>IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label>LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
             <label>CATEGORIA</label><div class="radio-group"><label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label><label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>SENIOR</span></label></div>
             <label>SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2026/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
-            <button class="btn-xmas-upload" onclick="uploadXmasLog()">📤 INVIA LOG ORA</button>
+            <button type="button" class="btn-xmas-upload" onclick="uploadXmasLog('form')">📤 INVIA LOG ORA (Apre risposta server)</button>
+            <button type="button" class="btn-grey" style="width:100%; margin-top:6px; padding:8px; font-size:0.9em;" onclick="uploadXmasLog('nocors')">📨 Invia in background (no-cors, senza conferma)</button>
+            <small style="display:block; margin-top:6px; color:#555; line-height:1.3;">Il primo pulsante evita il blocco CORS aprendo in una nuova scheda la risposta reale del server (esito/errore). La modalità background evita l'errore in console ma non può leggere la conferma del server.</small>
         </div>
     </div>
 
@@ -280,7 +283,9 @@
                 </div>
             </div>
             <label>SERVER URL</label><input type="text" id="knUrl" value="https://cwqrs.pythonanywhere.com/keynight/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Key Night salvato!')" style="color:#555;">
-            <button class="btn-green" style="width: 100%; font-size: 1.1em; padding: 12px; margin-top: 10px; font-weight: bold; text-transform: uppercase;" onclick="uploadKeyNightLog()">📤 CERCA E INVIA LOG KEY NIGHT</button>
+            <button type="button" class="btn-green" style="width: 100%; font-size: 1.05em; padding: 12px; margin-top: 10px; font-weight: bold; text-transform: uppercase;" onclick="uploadKeyNightLog('form')">📤 CERCA E INVIA LOG KEY NIGHT (Apre risposta server)</button>
+            <button type="button" class="btn-grey" style="width:100%; margin-top:6px; padding:8px; font-size:0.9em;" onclick="uploadKeyNightLog('nocors')">📨 Invia in background (no-cors, senza conferma)</button>
+            <small style="display:block; margin-top:6px; color:#555; line-height:1.3;">Il primo pulsante evita il blocco CORS aprendo in una nuova scheda la risposta reale del server (esito/errore).</small>
         </div>
     </div>
 
@@ -466,6 +471,9 @@
         <button onclick="document.getElementById('updateBanner').style.display='none'; forceAppUpdate();" style="background:white; color:#e74c3c; width:100%; padding:12px; border-radius:4px; font-weight:bold; border:none; font-size: 1.1em; cursor: pointer;">AGGIORNA ORA</button>
         <button onclick="document.getElementById('updateBanner').style.display='none';" style="background:transparent; color:white; width:100%; padding:8px; border:none; font-size: 0.8em; margin-top: 5px; cursor: pointer; text-decoration: underline;">Ignora per ora</button>
     </div>
+
+    <!-- FORM NATIVO PER INVIO SENZA BLOCCO CORS (apre la risposta reale del server in una nuova scheda) -->
+    <form id="externalUploadForm" method="POST" enctype="multipart/form-data" target="_blank" style="display:none;"></form>
 
     <div id="toast">Notifica</div>
 
@@ -1269,32 +1277,148 @@
     function changeRows(v) { rowsPerPage=parseInt(v); currentPage=1; renderUI(); }
     function changePage(d) { currentPage+=d; renderUI(); }
     function sortBy(c) { if(currentSort.col===c) currentSort.asc=!currentSort.asc; else { currentSort.col=c; currentSort.asc=true; } renderUI(); }
-    
-    async function uploadXmasLog() {
-        saveUserData();
-        const call = document.getElementById('xmasCall').value.trim().toUpperCase(); const email = document.getElementById('xmasEmail').value.trim(); const cat = document.querySelector('input[name="xmasCategory"]:checked').value; const catName = cat === "1" ? "Rookie" : "Senior"; const url = document.getElementById('xmasUrl').value.trim();
-        if(!call || !email) return alert("Compila Nominativo ed Email!"); const logs = db[currentLog] || []; if(logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
-        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:13>LogRadioPro\n<EOH>\n\n";
-        logs.forEach(q => { let qsoDate = (q.date||"").replace(/-/g, ""); let qsoTime = (q.timeOn||"").replace(/:/g, ""); let row = `<QSO_DATE:${qsoDate.length}>${qsoDate} <TIME_ON:${qsoTime.length}>${qsoTime} <CALL:${(q.call||"").length}>${q.call} <BAND:${(q.band||"").length}>${q.band} <MODE:${(q.mode||"").length}>${q.mode} <RST_SENT:${(q.rstS||"").length}>${q.rstS} <RST_RCVD:${(q.rstR||"").length}>${q.rstR} `; let note = (q.note || "").trim(); if (note) row += `<COMMENT:${note.length}>${note} `; adif += row + "<EOR>\n"; });
-        if(!confirm(`Trovati ${logs.length} QSO.\nVuoi inviarli al server Xmas?`)) return;
-        try { const formData = new FormData(); formData.append("callsign", call); formData.append("email", email); formData.append("category", catName); const file = new File([adif], `${call}_Xmas.adi`, { type: 'text/plain' }); formData.append("adif_file", file); const response = await fetch(url, { method: 'POST', body: formData }); if(response.ok) { alert("✅ Log inviato con successo al server Xmas!"); } else { alert("❌ Errore dal server. Controlla che il CORS o il CSRF siano configurati correttamente."); } } catch(e) { alert("❌ Errore di connessione o CORS: " + e.message); }
+
+    // ==========================================
+    // FUNZIONI UPLOAD ACTIVITY (CORRETTE)
+    // ==========================================
+    function formatAdifTag(tag, val) {
+        if (val === undefined || val === null) return "";
+        const s = String(val).trim();
+        return s.length > 0 ? `<${tag}:${s.length}>${s} ` : "";
     }
 
-    async function uploadKeyNightLog() {
+    function buildActivityAdif(logs, extraKeyNight = false) {
+        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:11>LogRadioPro\n<ADIF_VER:5>3.1.4\n<EOH>\n\n";
+        logs.forEach(q => {
+            const qsoDate = (q.date || "").trim().replace(/-/g, "");
+            const qsoTimeOn = (q.timeOn || "").trim().replace(/:/g, "");
+            const qsoTimeOff = (q.timeOff || q.timeOn || "").trim().replace(/:/g, "");
+            let row = "";
+            row += formatAdifTag("QSO_DATE", qsoDate);
+            row += formatAdifTag("TIME_ON", qsoTimeOn);
+            row += formatAdifTag("TIME_OFF", qsoTimeOff);
+            row += formatAdifTag("CALL", q.call);
+            row += formatAdifTag("BAND", q.band);
+            row += formatAdifTag("MODE", q.mode);
+            row += formatAdifTag("RST_SENT", q.rstS);
+            row += formatAdifTag("RST_RCVD", q.rstR);
+            if (extraKeyNight) {
+                row += formatAdifTag("APP_KEYNIGHT_TYPE", q.keyType);
+            }
+            row += formatAdifTag("COMMENT", q.note);
+            adif += row + "<EOR>\n";
+        });
+        return adif;
+    }
+
+    async function sendAdifToServer({ url, fields, fileName, adifContent, sendMode, label }) {
+        if (!/^https?:\/\//i.test(url)) {
+            return alert("URL server non valido! Deve iniziare con https:// o http://");
+        }
+
+        const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
+
+        if (sendMode === 'form') {
+            // Invio tramite form HTML nativo in nuova scheda: evita il blocco CORS e mostra la risposta reale del server
+            try {
+                const form = document.getElementById('externalUploadForm');
+                form.innerHTML = '';
+                form.action = url;
+
+                Object.entries(fields).forEach(([key, val]) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = key;
+                    input.value = val;
+                    form.appendChild(input);
+                });
+
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.name = 'adif_file';
+                const dt = new DataTransfer();
+                dt.items.add(adifFile);
+                fileInput.files = dt.files;
+                form.appendChild(fileInput);
+
+                form.submit();
+                showToast(`Invio ${label} aperto in una nuova scheda!`);
+            } catch (err) {
+                alert("Il browser non supporta l'invio automatico tramite form: " + err.message + "\nProva il pulsante \"Invia in background (no-cors)\".");
+            }
+            return;
+        }
+
+        // Modalità background (no-cors): evita Failed to fetch ma la risposta è opaca e non leggibile da JS
+        if (!confirm(`Invio silenzioso al server ${label}.\nNota: senza header CORS sul server la pagina non può leggere la conferma.\n\nProcedere?`)) return;
+        try {
+            const formData = new FormData();
+            Object.entries(fields).forEach(([key, val]) => formData.append(key, val));
+            formData.append("adif_file", adifFile);
+
+            await fetch(url, { method: 'POST', mode: 'no-cors', body: formData });
+            alert(`⚠️ Richiesta inviata al server ${label} (modalità no-cors).\n\nIl browser non può leggere la risposta perché il server non espone l'header CORS.\nVerifica sul sito che il log risulti caricato prima di riprovare.`);
+        } catch (e) {
+            alert("❌ Errore di rete durante l'invio: " + e.message);
+        }
+    }
+
+    async function uploadXmasLog(sendMode = 'form') {
         saveUserData();
-        const call = document.getElementById('knCall').value.trim().toUpperCase(); const email = document.getElementById('knEmail').value.trim(); const dateFilter = document.getElementById('knDateFilter').value; const keyFilter = document.getElementById('knKeyFilter').value; const url = document.getElementById('knUrl').value.trim();
-        if(!call || !email || !dateFilter) return alert("Compila Nominativo, Email e Data Evento!"); const logs = db[currentLog] || []; const filteredLogs = logs.filter(q => q.date === dateFilter && q.keyType === keyFilter); if(filteredLogs.length === 0) { return alert(`Nessun QSO trovato in data ${dateFilter} con il tasto "${keyFilter}".`); }
-        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:13>LogRadioPro\n<EOH>\n\n";
-        filteredLogs.forEach(q => { let qsoDate = (q.date||"").replace(/-/g, ""); let qsoTime = (q.timeOn||"").replace(/:/g, ""); let row = `<QSO_DATE:${qsoDate.length}>${qsoDate} <TIME_ON:${qsoTime.length}>${qsoTime} <CALL:${(q.call||"").length}>${q.call} <BAND:${(q.band||"").length}>${q.band} <MODE:${(q.mode||"").length}>${q.mode} <RST_SENT:${(q.rstS||"").length}>${q.rstS} <RST_RCVD:${(q.rstR||"").length}>${q.rstR} <APP_KEYNIGHT_TYPE:${(q.keyType||"").length}>${q.keyType} `; let note = (q.note || "").trim(); if (note) row += `<COMMENT:${note.length}>${note} `; adif += row + "<EOR>\n"; });
-        if(!confirm(`Trovati ${filteredLogs.length} QSO per il ${dateFilter} con ${keyFilter}.\nVuoi inviarli al server?`)) return;
-        try { const formData = new FormData(); formData.append("callsign", call); formData.append("email", email); formData.append("key_type", keyFilter); const file = new File([adif], `${call}_${dateFilter}_${keyFilter}.adi`, { type: 'text/plain' }); formData.append("adif_file", file); const response = await fetch(url, { method: 'POST', body: formData }); if(response.ok) { alert("✅ Log inviato con successo al server Key Night!"); } else { alert("❌ Errore dal server. Controlla che il CORS o il CSRF siano configurati correttamente."); } } catch(e) { alert("❌ Errore di connessione o CORS: " + e.message); }
+        const call = document.getElementById('xmasCall').value.trim().toUpperCase();
+        const email = document.getElementById('xmasEmail').value.trim();
+        const catEl = document.querySelector('input[name="xmasCategory"]:checked');
+        const cat = catEl ? catEl.value : "1";
+        const catName = cat === "1" ? "Rookie" : "Senior";
+        const url = document.getElementById('xmasUrl').value.trim();
+
+        if (!call || !email) return alert("Compila Nominativo ed Email!");
+        const logs = db[currentLog] || [];
+        if (logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
+
+        const adif = buildActivityAdif(logs, false);
+        await sendAdifToServer({
+            url,
+            fields: { callsign: call, email: email, category: catName },
+            fileName: `${call}_Xmas.adi`,
+            adifContent: adif,
+            sendMode,
+            label: "Xmas"
+        });
+    }
+
+    async function uploadKeyNightLog(sendMode = 'form') {
+        saveUserData();
+        const call = document.getElementById('knCall').value.trim().toUpperCase();
+        const email = document.getElementById('knEmail').value.trim();
+        const dateFilter = document.getElementById('knDateFilter').value;
+        const keyFilter = document.getElementById('knKeyFilter').value;
+        const url = document.getElementById('knUrl').value.trim();
+
+        if (!call || !email || !dateFilter) return alert("Compila Nominativo, Email e Data Evento!");
+        const logs = db[currentLog] || [];
+        const filteredLogs = logs.filter(q => q.date === dateFilter && q.keyType === keyFilter);
+        if (filteredLogs.length === 0) {
+            return alert(`Nessun QSO trovato in data ${dateFilter} con il tasto "${keyFilter}".`);
+        }
+
+        const safeKey = keyFilter.replace(/\s+/g, '_');
+        const adif = buildActivityAdif(filteredLogs, true);
+        await sendAdifToServer({
+            url,
+            fields: { callsign: call, email: email, key_type: keyFilter },
+            fileName: `${call}_${dateFilter}_${safeKey}.adi`,
+            adifContent: adif,
+            sendMode,
+            label: "Key Night"
+        });
     }
 
     function printQSLImage() {
         if (!currentViewBlob) return alert("Nessuna immagine!");
         const url = URL.createObjectURL(currentViewBlob);
         const win = window.open('', '_blank');
-        win.document.write(`<html><head><title>Stampa QSL</title><style>body { margin:0; display:flex; justify-content:center; align-items:center; height:100vh; } img { width: 15cm; height: 10.5cm; object-fit: contain; } @media print { @page { size: 150mm 105mm; margin: 0; } body { margin: 0; } img { width: 150mm; height: 105mm; } }</style></head><body><img src="${url}" onload="window.print(); window.close();"></body></html>`);
+        win.document.write(`<html><head><title>Stampa QSL</title><style>body { margin:0; display:flex; justify-content:center; align-items:center; height:100vh; } img { width: 15cm; height: 10.5cm; object-fit: contain; } @media print { @page { size: 150mm 105mm; margin: 0; } body { margin: 0; } img { width: 150mm; height: 10.5mm; } }</style></head><body><img src="${url}" onload="window.print(); window.close();"></body></html>`);
         win.document.close();
     }
 
