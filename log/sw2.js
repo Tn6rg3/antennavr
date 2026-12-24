@@ -1,4 +1,4 @@
-const CACHE_NAME = 'logradio-v16'; // Incrementiamo la versione
+const CACHE_NAME = 'logradio-v17'; // Incrementiamo la versione
 const FILES_TO_CACHE = [
   'log.html',
   'manifest.json',
