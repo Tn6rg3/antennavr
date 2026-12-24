@@ -107,7 +107,6 @@
         .xmas-content { display: none; padding: 15px; background: #fff0f0; border-top: 1px solid #c0392b; color: #000; }
         .radio-group { display: flex; gap: 20px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 4px; margin-bottom: 10px; border: 1px solid #e6b0aa; }
         .radio-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-        #xmasResultsFrame { width: 100%; height: 70vh; min-height: 450px; border: 1px solid #777; border-radius: 4px; background: #ffffff; display: block; }
 
         /* --- STILI ISOLATI QSL EDITOR LIVE --- */
         .qsl-editor-btn { display: flex; justify-content: space-between; align-items: center; background: #2980b9; color: white; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1.1em; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: background 0.3s; }
@@ -256,13 +255,15 @@
             <div class="row"><div class="col"><label style="color:#000;">IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label style="color:#000;">LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
             <label style="color:#000;">CATEGORIA</label>
             <div class="radio-group">
-                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label>
-                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="2"> <span>SENIOR</span></label>
+                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="1" checked onchange="saveUserData()"> <span>ROOKIE</span></label>
+                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="2" onchange="saveUserData()"> <span>SENIOR</span></label>
+            </div>
+            <div class="checkbox-container" style="background:rgba(255,255,255,0.7); padding:8px; border-radius:4px; margin-bottom:10px; border:1px solid #e6b0aa; display:flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="xmasAutoUpload" checked onchange="saveUserData()" style="width:auto; margin:0;">
+                <label for="xmasAutoUpload" style="display:inline; color:#000; margin:0; text-transform:none; font-size:0.85em; cursor:pointer;">Invia automaticamente il log al server quando salvo un QSO</label>
             </div>
             <label style="color:#000;">SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2026/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
-            <button type="button" id="btnXmasUpload" class="btn-xmas-upload" onclick="uploadXmasLog('form')">📤 INVIA LOG ORA</button>
-            <button type="button" class="btn-grey" style="width:100%; margin-top:6px; padding:8px; font-size:0.9em;" onclick="uploadXmasLog('nocors')">📨 Invia in background (no-cors, senza conferma)</button>
-            <small style="display:block; margin-top:6px; color:#555; line-height:1.3;">L'invio avviene in background senza aprire nuove schede e aggiorna automaticamente il riquadro <b>Xmas Activity 2026</b> in fondo alla pagina (la pagina non può leggere il JSON di risposta del server per policy cross-origin: controlla il log nel riquadro qui sotto).</small>
+            <button type="button" id="btnXmasUpload" class="btn-xmas-upload" onclick="uploadXmasLog()">📤 INVIA LOG ORA</button>
         </div>
     </div>
 
@@ -433,22 +434,9 @@
         <div class="table-wrapper"><table id="dataTable"><thead><tr id="tableHeadRow"></tr></thead><tbody id="tableBody"></tbody></table></div>
     </div>
 
-    <!-- PAGINA XMAS ACTIVITY INCORPORATA (RICHIUDIBILE) -->
-    <div id="xmasPageSection" style="display: none;">
-        <div class="config-header" onclick="toggleXmasPage()" style="margin-top: 15px; background: linear-gradient(135deg, #c0392b, #8e44ad);">
-            <span>🎄 XMAS ACTIVITY 2026</span><span id="xmasPageArrow">▼</span>
-        </div>
-        <div class="box" id="xmasPageContainer" style="display: none; border-top-left-radius: 0; border-top-right-radius: 0; margin-top: -5px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:8px; flex-wrap:wrap;">
-                <small id="xmasPageStatus" style="color:var(--text-color); opacity:0.85;">Si ricarica automaticamente ad ogni invio del log Xmas.</small>
-                <div style="display:flex; gap:5px;">
-                    <button type="button" class="btn-cyan" style="padding:5px 10px;" onclick="refreshXmasPage(false, false)">🔄 Ricarica</button>
-                    <button type="button" class="btn-dark" style="padding:5px 10px;" onclick="openXmasPageExternal()">↗ Apri fuori</button>
-                </div>
-            </div>
-            <iframe id="xmasResultsFrame" title="Xmas Activity 2026"></iframe>
-            <small style="display:block; margin-top:6px; color:var(--text-color); opacity:0.75; line-height:1.3;">Se il riquadro resta bianco o bloccato (es. per policy <i>X-Frame-Options</i> / <i>CSP</i> del server), premi <b>↗ Apri fuori</b>.</small>
-        </div>
+    <!-- PULSANTE CLASSIFICA XMAS ACTIVITY (si apre fuori perché il server blocca l'iframe con X-Frame-Options: DENY) -->
+    <div id="xmasPageSection" style="display: none; margin-top: 15px;">
+        <button type="button" onclick="openXmasPageExternal()" style="width:100%; background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 12px 15px; border-radius: 8px; font-weight: bold; font-size: 1em; box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin: 0;">🎄 APRI CLASSIFICA XMAS ACTIVITY 2026 ↗</button>
     </div>
 
     <!-- MODAL PRIVACY -->
@@ -515,6 +503,7 @@
     let currentPage=1; let rowsPerPage=10; let currentSort={col:null,asc:true}; let activeSearch=null; 
     let liveCallFilter=""; let map=null; let imageDB=null; 
     let currentViewBlob = null;
+    let toastTimer = null;
 
     // --- STATO INVIO IFRAME NASCOSTO ---
     let pendingUploadCallback = null;
@@ -533,6 +522,10 @@
 
     function safeGetVal(id) { const el = document.getElementById(id); return el ? el.value : ""; }
     function safeGetCheck(id) { const el = document.getElementById(id); return el ? el.checked : false; }
+
+    function isXmasLogName(name) {
+        return name === "logXmasActivity" || Boolean(logMeta[name] && logMeta[name].type === "XMAS");
+    }
 
     function initHiddenUploadFrame() {
         const frame = document.getElementById('hiddenUploadFrame');
@@ -580,18 +573,17 @@
         syncLiveQsoData(); 
         
         loadConfigState(); renderUI(); loadDraft(); renderSnapshots();
-        
-        const xmasSec = document.getElementById('xmasPageSection');
-        const xmasCont = document.getElementById('xmasPageContainer');
-        if (xmasSec && xmasCont && xmasSec.style.display === 'block' && xmasCont.style.display === 'block') {
-            refreshXmasPage(false, false);
-        }
-
         try { initImageDB(); } catch(e) { console.error("ImageDB:", e); }
     };
 
     function msg(t){document.getElementById('statusMsg').innerText=t;setTimeout(()=>document.getElementById('statusMsg').innerText="Log Radio",3000);}
-    function showToast(t){const el=document.getElementById('toast');el.innerText=t;el.className="show";setTimeout(()=>el.className="",3000);}
+    function showToast(t){
+        const el=document.getElementById('toast');
+        el.innerText=t;
+        el.className="show";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(()=>{ el.className=""; toastTimer=null; }, 3000);
+    }
 
     async function forceAppUpdate() {
         if(confirm("Vuoi forzare l'aggiornamento dell'applicazione all'ultima versione disponibile?\n\n(Questo cancellerà le vecchie cache di sistema, NON perderai i tuoi QSO)")) {
@@ -814,6 +806,12 @@
             // SALVATAGGIO "BLINDATO"
             saveDB();
 
+            // INVIO AUTOMATICO DEL LOG XMAS AL SALVATAGGIO (senza bloccare l'inserimento)
+            const xmasLogToUpload = isXmasLogName(targetLog) ? targetLog : (isXmasLogName(currentLog) ? currentLog : null);
+            if (xmasLogToUpload && safeGetCheck('xmasAutoUpload') && (db[xmasLogToUpload] || []).length > 0) {
+                uploadXmasLog({ silent: true, logName: xmasLogToUpload });
+            }
+
             if(editIdx === -1) { msg("QSO E QSL SALVATI!"); clearDraft(); resetForm(); try { createSnapshot("Add: "+q.call); } catch(e){} } 
             else { msg("QSO E QSL AGGIORNATI!"); cancelEdit(); try { createSnapshot("Edit/Move: "+q.call); } catch(e){} }
             
@@ -854,12 +852,6 @@
         currentPage = 1; activeSearch = null; document.getElementById('searchInput').value = ''; 
         resetForm(); 
         renderUI();
-        const xmasSec = document.getElementById('xmasPageSection');
-        const xmasCont = document.getElementById('xmasPageContainer');
-        const frame = document.getElementById('xmasResultsFrame');
-        if (xmasSec && xmasCont && frame && xmasSec.style.display === 'block' && xmasCont.style.display === 'block' && !frame.getAttribute('src')) {
-            refreshXmasPage(false, false);
-        }
     }
     
     function deleteLog() { 
@@ -919,7 +911,7 @@
         
         const type = logMeta[currentLog]?.type || "STD";
         const m = logMeta[currentLog] || {};
-        const isXmasLog = (currentLog === "logXmasActivity" || type === "XMAS");
+        const isXmasLog = isXmasLogName(currentLog);
 
         document.getElementById('xmasPanel').style.display = isXmasLog ? "block" : "none";
         const xmasPageSection = document.getElementById('xmasPageSection');
@@ -1015,47 +1007,6 @@
             return u.toString();
         } catch (e) {
             return fallback;
-        }
-    }
-
-    function toggleXmasPage() {
-        const p = document.getElementById('xmasPageContainer');
-        const wasOpen = (p.style.display === "block");
-        p.style.display = wasOpen ? "none" : "block";
-        document.getElementById('xmasPageArrow').innerText = wasOpen ? "▼" : "▲";
-        if (!wasOpen) {
-            const frame = document.getElementById('xmasResultsFrame');
-            if (frame && !frame.getAttribute('src')) {
-                refreshXmasPage(false, false);
-            }
-        }
-        saveConfigState();
-    }
-
-    function refreshXmasPage(autoOpen = false, scrollTo = false) {
-        const section = document.getElementById('xmasPageSection');
-        const container = document.getElementById('xmasPageContainer');
-        const arrow = document.getElementById('xmasPageArrow');
-        const frame = document.getElementById('xmasResultsFrame');
-        const status = document.getElementById('xmasPageStatus');
-        if (!frame) return;
-
-        if (autoOpen && section && container) {
-            section.style.display = 'block';
-            container.style.display = 'block';
-            if (arrow) arrow.innerText = '▲';
-            saveConfigState();
-        }
-
-        const baseUrl = getXmasPageUrl();
-        const reloadUrl = baseUrl + (baseUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
-        frame.src = reloadUrl;
-
-        if (status) {
-            status.innerText = `Aggiornato alle ${new Date().toLocaleTimeString()} — ${baseUrl}`;
-        }
-        if (scrollTo && container) {
-            setTimeout(() => container.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
         }
     }
 
@@ -1348,27 +1299,40 @@
     function deleteSnapshot(id) { snapshots=snapshots.filter(x=>x.id!==id); localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(snapshots)); renderSnapshots(); }
     function clearAllSnapshots() { if(confirm("Cancellare tutto?")){snapshots=[];localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(snapshots));renderSnapshots();}}
 
-    function saveUserData() { 
+    function saveUserData() {
+        const xmasCatEl = document.querySelector('input[name="xmasCategory"]:checked');
         const data = {
-            call:safeGetVal('myCall'), loc:safeGetVal('myLocator'), location:safeGetVal('myLocation'), 
+            call:safeGetVal('myCall'), loc:safeGetVal('myLocator'), location:safeGetVal('myLocation'),
             xmasCall:safeGetVal('xmasCall'), xmasEmail:safeGetVal('xmasEmail'), xmasUrl:safeGetVal('xmasUrl'),
+            xmasCategory: xmasCatEl ? xmasCatEl.value : "1",
+            xmasAutoUpload: document.getElementById('xmasAutoUpload') ? document.getElementById('xmasAutoUpload').checked : true,
             knCall:safeGetVal('knCall'), knEmail:safeGetVal('knEmail'), knUrl:safeGetVal('knUrl'),
             persRef: safeGetVal('myRef'),
             qslName: safeGetVal('qslName'), qslAddr: safeGetVal('qslAddr'), qslCity: safeGetVal('qslCity'), qslCountry: safeGetVal('qslCountry')
         };
-        localStorage.setItem(USER_DATA_KEY, JSON.stringify(data)); 
+        localStorage.setItem(USER_DATA_KEY, JSON.stringify(data));
     }
 
-    function loadUserData() { 
-        const d=JSON.parse(localStorage.getItem(USER_DATA_KEY)); 
-        if(d){ 
+    function loadUserData() {
+        const d=JSON.parse(localStorage.getItem(USER_DATA_KEY));
+        if(d){
             const s=id=>document.getElementById(id);
-            if(s('myCall')) s('myCall').value=d.call||""; if(s('myLocator')) s('myLocator').value=d.loc||""; if(s('myLocation')) s('myLocation').value=d.location||""; 
+            if(s('myCall')) s('myCall').value=d.call||""; if(s('myLocator')) s('myLocator').value=d.loc||""; if(s('myLocation')) s('myLocation').value=d.location||"";
             if(s('xmasCall')) s('xmasCall').value=d.xmasCall||""; if(s('xmasEmail')) s('xmasEmail').value=d.xmasEmail||""; if(s('xmasUrl') && d.xmasUrl) s('xmasUrl').value=d.xmasUrl;
+            if(d.xmasCategory !== undefined && d.xmasCategory !== null) {
+                const catVal = String(d.xmasCategory);
+                if(catVal === "1" || catVal === "2") {
+                    const catRadio = document.querySelector(`input[name="xmasCategory"][value="${catVal}"]`);
+                    if(catRadio) catRadio.checked = true;
+                }
+            }
+            if(d.xmasAutoUpload !== undefined && s('xmasAutoUpload')) {
+                s('xmasAutoUpload').checked = Boolean(d.xmasAutoUpload);
+            }
             if(s('knCall')) s('knCall').value=d.knCall||""; if(s('knEmail')) s('knEmail').value=d.knEmail||""; if(s('knUrl') && d.knUrl) s('knUrl').value=d.knUrl;
-            if(s('myRef')) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||""; 
+            if(s('myRef')) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||"";
             if(s('qslAddr')) s('qslAddr').value=d.qslAddr||""; if(s('qslCity')) s('qslCity').value=d.qslCity||""; if(s('qslCountry')) s('qslCountry').value=d.qslCountry||"";
-        } 
+        }
     }
 
     function saveConfigState() { 
@@ -1378,7 +1342,6 @@
                 config: document.getElementById('configPanel') && document.getElementById('configPanel').style.display === "block", 
                 advanced: document.getElementById('advancedFields') && document.getElementById('advancedFields').style.display === "block", 
                 xmas: document.getElementById('xmasContent') && document.getElementById('xmasContent').style.display === "block", 
-                xmasPage: document.getElementById('xmasPageContainer') && document.getElementById('xmasPageContainer').style.display === "block",
                 kn: document.getElementById('knContent') && document.getElementById('knContent').style.display === "block", 
                 qsl: document.getElementById('qslLiveBox') && document.getElementById('qslLiveBox').style.display === "block", 
                 qso: document.getElementById('qsoTableContainer') && document.getElementById('qsoTableContainer').style.display === "block" 
@@ -1394,7 +1357,6 @@
                 const applyState = (panelId, arrowId, isOpen) => { const p = document.getElementById(panelId); const a = document.getElementById(arrowId); if(p) p.style.display = isOpen ? "block" : "none"; if(a) a.innerText = isOpen ? "▲" : "▼"; };
                 applyState('configPanel', 'configArrow', d.panels.config); 
                 applyState('xmasContent', 'xmasArrow', d.panels.xmas); 
-                applyState('xmasPageContainer', 'xmasPageArrow', d.panels.xmasPage);
                 applyState('knContent', 'knArrow', d.panels.kn); 
                 applyState('qslLiveBox', 'qslToggleArrow', d.panels.qsl); 
                 applyState('qsoTableContainer', 'qsoArrow', d.panels.qso);
@@ -1457,11 +1419,13 @@
         asUrlEncoded = false,
         targetFrame = '_blank',
         onComplete = null,
-        sendMode,
-        label
+        sendMode = 'form',
+        label,
+        silent = false
     }) {
         if (!/^https?:\/\//i.test(url)) {
             if (typeof onComplete === 'function') onComplete(false, true);
+            if (silent) return showToast(`URL server ${label} non valido!`);
             return alert("URL server non valido! Deve iniziare con https:// o http://");
         }
 
@@ -1525,7 +1489,8 @@
                     pendingUploadTimer = null;
                 }
                 if (typeof onComplete === 'function') onComplete(false, true);
-                alert("Il browser non supporta l'invio automatico tramite form: " + err.message + "\nProva il pulsante \"Invia in background (no-cors)\".");
+                if (silent) return showToast(`Errore invio automatico ${label}: ${err.message}`);
+                alert("Il browser non supporta l'invio automatico tramite form: " + err.message);
             }
             return;
         }
@@ -1560,17 +1525,29 @@
         }
     }
 
-    async function uploadXmasLog(sendMode = 'form') {
-        saveUserData();
-        const call = document.getElementById('xmasCall').value.trim().toUpperCase();
-        const email = document.getElementById('xmasEmail').value.trim();
+    async function uploadXmasLog(options = {}) {
+        const silent = Boolean(options && options.silent);
+        const logName = (options && options.logName) ? options.logName : currentLog;
+        if (!silent) saveUserData();
+
+        const call = safeGetVal('xmasCall').trim().toUpperCase();
+        const email = safeGetVal('xmasEmail').trim();
         const catEl = document.querySelector('input[name="xmasCategory"]:checked');
         const categoryId = catEl ? catEl.value : "1"; // "1" = ROOKIE, "2" = SENIOR
-        const url = document.getElementById('xmasUrl').value.trim();
+        const url = safeGetVal('xmasUrl').trim();
 
-        if (!call || !email) return alert("Compila Nominativo ed Email!");
-        const logs = db[currentLog] || [];
-        if (logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
+        if (!call || !email) {
+            if (silent) {
+                showToast("QSO salvato (compila Call ed Email Xmas per l'invio auto)");
+                return;
+            }
+            return alert("Compila Nominativo ed Email!");
+        }
+        const logs = db[logName] || [];
+        if (logs.length === 0) {
+            if (silent) return;
+            return alert("Il log è vuoto, niente da inviare.");
+        }
 
         const btn = document.getElementById('btnXmasUpload');
         if (btn) {
@@ -1595,15 +1572,15 @@
                     btn.innerText = "📤 INVIA LOG ORA";
                 }
                 if (failed) return;
-                refreshXmasPage(true, true);
                 if (timedOut) {
-                    showToast("Controlla la pagina Xmas qui sotto per verificare l'invio.");
+                    showToast("Invio Xmas terminato — verifica la classifica.");
                 } else {
-                    showToast("Log inviato! Pagina Xmas aggiornata.");
+                    showToast(silent ? "QSO salvato e log Xmas inviato!" : "Log Xmas inviato al server!");
                 }
             },
-            sendMode,
-            label: "Xmas"
+            sendMode: 'form',
+            label: "Xmas",
+            silent
         });
     }
 
