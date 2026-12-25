@@ -8,6 +8,7 @@
     <!-- TAG PER WEB APP (PWA) -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2c3e50">
+    <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
@@ -39,6 +40,7 @@
         
         button { padding: 8px 12px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; font-size: 13px; margin: 2px; transition: filter 0.2s; }
         button:hover { filter: brightness(1.1); }
+        button:disabled { opacity: 0.7; cursor: wait; filter: none; }
         .btn-green { background: #27ae60; color: white; } .btn-blue { background: #3498db; color: white; width: 100%; font-size: 16px; padding: 12px; } .btn-red { background: #c0392b; color: white; } .btn-grey { background: #7f8c8d; color: white; } .btn-orange { background: #e67e22; color: white; } .btn-purple { background: #8e44ad; color: white; } .btn-dark { background: #2c3e50; color: white; } .btn-cyan { background: #17a2b8; color: white; } 
         
         .header-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 5px;}
@@ -98,11 +100,11 @@
         @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
         @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
         
-        .btn-xmas-upload { background: #b03a2e; color: white; width: 100%; font-size: 1.1em; padding: 12px; border: 2px solid #f1c40f; margin-top: 10px; font-weight: bold; text-transform: uppercase; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .btn-xmas-upload { background: #b03a2e; color: white; width: 100%; font-size: 1.05em; padding: 12px; border: 2px solid #f1c40f; margin-top: 10px; font-weight: bold; text-transform: uppercase; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
         .btn-xmas-upload:hover { background: #922b21; }
         #xmasPanel { display: none; margin-bottom: 15px; border-radius: 8px; overflow: hidden; border: 2px solid #c0392b; }
         .xmas-header { background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
-        .xmas-content { display: none; padding: 15px; background: #fff0f0; border-top: 1px solid #c0392b; }
+        .xmas-content { display: none; padding: 15px; background: #fff0f0; border-top: 1px solid #c0392b; color: #000; }
         .radio-group { display: flex; gap: 20px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 4px; margin-bottom: 10px; border: 1px solid #e6b0aa; }
         .radio-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
         .xmas-score-banner { display: none; background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 10px 14px; border-radius: 6px; margin-bottom: 10px; font-weight: bold; font-size: 1.05em; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
@@ -251,10 +253,18 @@
     <div id="xmasPanel">
         <div class="xmas-header" onclick="toggleXmasSettings()"><span>🎅 XMAS ACTIVITY / SETTINGS</span><span id="xmasArrow">▼</span></div>
         <div id="xmasContent" class="xmas-content">
-            <div class="row"><div class="col"><label>IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label>LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
-            <label>CATEGORIA</label><div class="radio-group"><label class="radio-item"><input type="radio" name="xmasCategory" value="1" checked> <span>ROOKIE</span></label><label class="radio-item"><input type="radio" name="xmasCategory" value="2"> <span>OPEN</span></label></div>
-            <label>SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2025/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
-            <button class="btn-xmas-upload" onclick="uploadXmasLog()">📤 INVIA LOG ORA</button>
+            <div class="row"><div class="col"><label style="color:#000;">IL TUO NOMINATIVO</label><input type="text" id="xmasCall" onchange="saveUserData()" style="border: 2px solid #e6b0aa;"></div><div class="col"><label style="color:#000;">LA TUA EMAIL</label><input type="email" id="xmasEmail" onchange="saveUserData()" placeholder="tua@email.com" style="border: 2px solid #e6b0aa;"></div></div>
+            <label style="color:#000;">CATEGORIA</label>
+            <div class="radio-group">
+                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="1" checked onchange="saveUserData()"> <span>ROOKIE</span></label>
+                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="2" onchange="saveUserData()"> <span>OPEN</span></label>
+            </div>
+            <div class="checkbox-container" style="background:rgba(255,255,255,0.7); padding:8px; border-radius:4px; margin-bottom:10px; border:1px solid #e6b0aa; display:flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="xmasAutoUpload" checked onchange="saveUserData()" style="width:auto; margin:0;">
+                <label for="xmasAutoUpload" style="display:inline; color:#000; margin:0; text-transform:none; font-size:0.85em; cursor:pointer;">Invia automaticamente il log al server quando salvo un QSO</label>
+            </div>
+            <label style="color:#000;">SERVER URL</label><input type="text" id="xmasUrl" value="https://cwqrs.pythonanywhere.com/xmas_2026/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Xmas salvato!')" style="color:#555;">
+            <button type="button" id="btnXmasUpload" class="btn-xmas-upload" onclick="uploadXmasLog()">📤 INVIA LOG ORA</button>
         </div>
     </div>
 
@@ -281,7 +291,9 @@
                 </div>
             </div>
             <label>SERVER URL</label><input type="text" id="knUrl" value="https://cwqrs.pythonanywhere.com/keynight/upload_log_json" oninput="saveUserData()" onchange="saveUserData(); showToast('Link server Key Night salvato!')" style="color:#555;">
-            <button class="btn-green" style="width: 100%; font-size: 1.1em; padding: 12px; margin-top: 10px; font-weight: bold; text-transform: uppercase;" onclick="uploadKeyNightLog()">📤 CERCA E INVIA LOG KEY NIGHT</button>
+            <button type="button" class="btn-green" style="width: 100%; font-size: 1.05em; padding: 12px; margin-top: 10px; font-weight: bold; text-transform: uppercase;" onclick="uploadKeyNightLog('form')">📤 CERCA E INVIA LOG KEY NIGHT (Apre risposta server)</button>
+            <button type="button" class="btn-grey" style="width:100%; margin-top:6px; padding:8px; font-size:0.9em;" onclick="uploadKeyNightLog('nocors')">📨 Invia in background (no-cors, senza conferma)</button>
+            <small style="display:block; margin-top:6px; color:#555; line-height:1.3;">Il primo pulsante evita il blocco CORS aprendo in una nuova scheda la risposta reale del server (esito/errore).</small>
         </div>
     </div>
 
@@ -405,8 +417,8 @@
         <button type="button" id="cancelBtn" class="btn-grey" style="width:100%; display:none; margin-top:5px;" onclick="cancelEdit()">ANNULLA MODIFICA</button>
     </div>
 
-   <div class="config-header" onclick="toggleQsoTable()" style="margin-top: 15px;">
-       <span>📻 TABELLA QSO REGISTRATI</span><span id="qsoArrow">▼</span>
+    <div class="config-header" onclick="toggleQsoTable()" style="margin-top: 15px;">
+        <span>📻 TABELLA QSO REGISTRATI</span><span id="qsoArrow">▼</span>
     </div>
     
     <div class="box" id="qsoTableContainer" style="display: none; border-top-left-radius: 0; border-top-right-radius: 0; margin-top: -5px;">
@@ -424,6 +436,11 @@
 
         <div class="pagination-bar" style="margin-top:10px;"><div style="display:flex; align-items:center; gap:5px;"><span style="font-size:0.8em; font-weight:bold;">MOSTRA:</span><select id="rowsPerPage" onchange="changeRows(this.value)" style="width:auto; padding:4px;"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></div><div class="page-controls"><button id="btnPrev" onclick="changePage(-1)">◀</button><span id="pageInfo" class="page-info">Pag 1/1</span><button id="btnNext" onclick="changePage(1)">▶</button></div></div>
         <div class="table-wrapper"><table id="dataTable"><thead><tr id="tableHeadRow"></tr></thead><tbody id="tableBody"></tbody></table></div>
+    </div>
+
+    <!-- PULSANTE CLASSIFICA XMAS ACTIVITY (si apre fuori perché il server blocca l'iframe con X-Frame-Options: DENY) -->
+    <div id="xmasPageSection" style="display: none; margin-top: 15px;">
+        <button type="button" onclick="openXmasPageExternal()" style="width:100%; background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 12px 15px; border-radius: 8px; font-weight: bold; font-size: 1em; box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin: 0;">🎄 APRI CLASSIFICA XMAS ACTIVITY 2026 ↗</button>
     </div>
 
     <!-- MODAL PRIVACY -->
@@ -471,6 +488,10 @@
         <button onclick="document.getElementById('updateBanner').style.display='none';" style="background:transparent; color:white; width:100%; padding:8px; border:none; font-size: 0.8em; margin-top: 5px; cursor: pointer; text-decoration: underline;">Ignora per ora</button>
     </div>
 
+    <!-- FORM E IFRAME NASCOSTO PER INVIO SENZA BLOCCO CORS E SENZA APRIRE NUOVE SCHEDE -->
+    <form id="externalUploadForm" method="POST" enctype="multipart/form-data" target="_blank" style="display:none;"></form>
+    <iframe id="hiddenUploadFrame" name="hiddenUploadFrame" style="display:none;" aria-hidden="true"></iframe>
+
     <div id="toast">Notifica</div>
 
 <script>
@@ -486,6 +507,11 @@
     let currentPage=1; let rowsPerPage=10; let currentSort={col:null,asc:true}; let activeSearch=null; 
     let liveCallFilter=""; let map=null; let imageDB=null; 
     let currentViewBlob = null;
+    let toastTimer = null;
+
+    // --- STATO INVIO IFRAME NASCOSTO ---
+    let pendingUploadCallback = null;
+    let pendingUploadTimer = null;
 
     // --- VARIABILI QSL EDITOR LIVE ---
     let qslCanvas, qslCtx;
@@ -500,6 +526,10 @@
 
     function safeGetVal(id) { const el = document.getElementById(id); return el ? el.value : ""; }
     function safeGetCheck(id) { const el = document.getElementById(id); return el ? el.checked : false; }
+
+    function isXmasLogName(name) {
+        return name === "logXmasActivity" || Boolean(logMeta[name] && logMeta[name].type === "XMAS");
+    }
 
     function parseTimeToMinutes(tStr) {
         if (!tStr) return null;
@@ -526,7 +556,24 @@
         return { mins: wholeMins, pts: pts };
     }
 
+    function initHiddenUploadFrame() {
+        const frame = document.getElementById('hiddenUploadFrame');
+        if (!frame) return;
+        frame.addEventListener('load', () => {
+            if (!pendingUploadCallback) return;
+            const cb = pendingUploadCallback;
+            pendingUploadCallback = null;
+            if (pendingUploadTimer) {
+                clearTimeout(pendingUploadTimer);
+                pendingUploadTimer = null;
+            }
+            cb(false);
+        });
+    }
+
     window.onload = function() {
+        initHiddenUploadFrame();
+
         const freqEl = document.getElementById('freq');
         if(freqEl) freqEl.addEventListener('input', autoBand);
         
@@ -559,7 +606,13 @@
     };
 
     function msg(t){document.getElementById('statusMsg').innerText=t;setTimeout(()=>document.getElementById('statusMsg').innerText="Log Radio",3000);}
-    function showToast(t){const el=document.getElementById('toast');el.innerText=t;el.className="show";setTimeout(()=>el.className="",3000);}
+    function showToast(t){
+        const el=document.getElementById('toast');
+        el.innerText=t;
+        el.className="show";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(()=>{ el.className=""; toastTimer=null; }, 3000);
+    }
 
     async function forceAppUpdate() {
         if(confirm("Vuoi forzare l'aggiornamento dell'applicazione all'ultima versione disponibile?\n\n(Questo cancellerà le vecchie cache di sistema, NON perderai i tuoi QSO)")) {
@@ -782,6 +835,12 @@
             // SALVATAGGIO "BLINDATO"
             saveDB();
 
+            // INVIO AUTOMATICO DEL LOG XMAS AL SALVATAGGIO (senza bloccare l'inserimento)
+            const xmasLogToUpload = isXmasLogName(targetLog) ? targetLog : (isXmasLogName(currentLog) ? currentLog : null);
+            if (xmasLogToUpload && safeGetCheck('xmasAutoUpload') && (db[xmasLogToUpload] || []).length > 0) {
+                uploadXmasLog({ silent: true, logName: xmasLogToUpload });
+            }
+
             if(editIdx === -1) { msg("QSO E QSL SALVATI!"); clearDraft(); resetForm(); try { createSnapshot("Add: "+q.call); } catch(e){} } 
             else { msg("QSO E QSL AGGIORNATI!"); cancelEdit(); try { createSnapshot("Edit/Move: "+q.call); } catch(e){} }
             
@@ -821,14 +880,14 @@
         currentLog = val; 
         currentPage = 1; activeSearch = null; document.getElementById('searchInput').value = ''; 
         resetForm(); 
-        renderUI(); 
+        renderUI();
     }
     
     function deleteLog() { 
         const isSystemLog = (currentLog === "GENERALE"); 
         const message = isSystemLog ? "SVUOTARE il log "+currentLog+"?" : "Eliminare definitivamente "+currentLog+"?"; 
         if (confirm(message)) { 
-            if (isSystemLog) { db[currentLog] = []; } else { delete db[currentLog]; if(logMeta[currentLog]) { delete logMeta[currentLog]; saveMeta(); } if(qslTemplates[currentLog]) { delete qslTemplates[currentLog]; saveQslTemplatesDB(); } currentLog = "GENERALE"; } 
+            if (isSystemLog) { db[currentLog] = []; } else { delete db[currentLog]; if(logMeta[currentLog]) { delete logMeta[currentLog]; saveMeta(); } if(qslTemplates[currentLog]) { delete qslTemplates[currentLog]; saveQslTemplatesDB(); } currentLog = "GENERALE"; }
             saveDB(); resetForm(); renderUI(); 
         } 
     }
@@ -881,9 +940,11 @@
         
         const type = logMeta[currentLog]?.type || "STD";
         const m = logMeta[currentLog] || {};
-        const isXmas = (currentLog === "logXmasActivity" || type === "XMAS");
+        const isXmasLog = isXmasLogName(currentLog);
 
-        document.getElementById('xmasPanel').style.display = isXmas ? "block" : "none";
+        document.getElementById('xmasPanel').style.display = isXmasLog ? "block" : "none";
+        const xmasPageSection = document.getElementById('xmasPageSection');
+        if (xmasPageSection) xmasPageSection.style.display = isXmasLog ? "block" : "none";
         
         const knTopPanel = document.getElementById('keyNightTopPanel');
         if(knTopPanel) knTopPanel.style.display = (type === "KEYNIGHT") ? "block" : "none";
@@ -914,7 +975,7 @@
         if(isContestMode() && logMeta[currentLog]) { const mc = logMeta[currentLog]; const cName = document.getElementById('c_name'); if(cName) cName.value = mc.name || "CQ-TEST"; const cExch = document.getElementById('c_exchType'); if(cExch) cExch.value = mc.exchType || "SERIAL"; const cFix = document.getElementById('c_fixedVal'); if(cFix) cFix.value = mc.fixedVal || ""; toggleExchInput(); }
         
         let fullList = (db[currentLog]||[]).map((x,i) => {
-            const sc = isXmas ? calcXmasPoints(x) : { mins: 0, pts: 0 };
+            const sc = isXmasLog ? calcXmasPoints(x) : { mins: 0, pts: 0 };
             return { ...x, _i: i, _pts: sc.pts, _dur: sc.mins };
         });
 
@@ -924,7 +985,7 @@
 
         const xmasScoreBox = document.getElementById('xmasTotalScoreBox');
         if (xmasScoreBox) {
-            if (isXmas) {
+            if (isXmasLog) {
                 const totalPts = fullList.reduce((acc, q) => acc + q._pts, 0);
                 const filteredPts = list.reduce((acc, q) => acc + q._pts, 0);
                 xmasScoreBox.style.display = "block";
@@ -940,7 +1001,7 @@
         const tot = Math.ceil(list.length/rowsPerPage)||1; if(currentPage>tot) currentPage=tot; if(currentPage<1) currentPage=1; document.getElementById('pageInfo').innerText = `Pag ${currentPage}/${tot}`;
         
         let thHTML = `<th style="width:80px;">Act</th>`;
-        if (isXmas) thHTML += `<th onclick="sortBy('_pts')" style="text-align:center;">Punti</th>`;
+        if (isXmasLog) thHTML += `<th onclick="sortBy('_pts')" style="text-align:center;">Punti</th>`;
         thHTML += `<th onclick="sortBy('date')">Data</th>`;
         if (type !== 'MUMBLE') thHTML += `<th onclick="sortBy('freq')">Freq</th>`;
         thHTML += `<th onclick="sortBy('call')">Call</th>`;
@@ -963,13 +1024,13 @@
                         <button class="btn-red" style="padding:4px 6px;" onclick="delQSO(${q._i})" title="Elimina">x</button>
                     </td>`;
                 
-                if (isXmas) {
+                if (isXmasLog) {
                     const ptsColor = q._pts > 0 ? '#27ae60' : '#7f8c8d';
                     rowHTML += `<td style="text-align:center; font-weight:bold; color:${ptsColor};" title="Durata QSO: ${q._dur} min">${q._pts} <small style="font-weight:normal; opacity:0.75;">(${q._dur}m)</small></td>`;
                 }
 
                 rowHTML += `<td>${q.date}</td>`;
-                
+
                 if (type !== 'MUMBLE') rowHTML += `<td>${q.freq||''}</td>`;
                 rowHTML += `<td style="font-weight:bold">${q.call}</td>`;
                 
@@ -991,6 +1052,25 @@
     function toggleKeyNightSettings() { const c=document.getElementById('knContent'); const v=(c.style.display==="block"); c.style.display=v?"none":"block"; document.getElementById('knArrow').innerText=v?"▼":"▲";saveConfigState(); }
     function toggleQsoTable() { const p = document.getElementById('qsoTableContainer'); const s = (p.style.display === "block"); p.style.display = s ? "none" : "block"; document.getElementById('qsoArrow').innerText = s ? "▼" : "▲"; saveConfigState(); }
     function toggleQSLEditor() { const p = document.getElementById('qslLiveBox'); const s = (p.style.display === "block"); p.style.display = s ? "none" : "block"; document.getElementById('qslToggleArrow').innerText = s ? "▼" : "▲"; if(!s) renderQSL(); saveConfigState(); }
+
+    function getXmasPageUrl() {
+        const raw = (safeGetVal('xmasUrl') || '').trim();
+        const fallback = 'https://cwqrs.pythonanywhere.com/xmas_2026/';
+        if (!/^https?:\/\//i.test(raw)) return fallback;
+        try {
+            const u = new URL(raw);
+            u.pathname = u.pathname.replace(/\/upload_log_json\/?$/i, '/');
+            u.search = '';
+            u.hash = '';
+            return u.toString();
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function openXmasPageExternal() {
+        window.open(getXmasPageUrl(), '_blank', 'noopener');
+    }
 
     function loadDB() { try { const raw = localStorage.getItem(DB_KEY); db = raw ? JSON.parse(raw) : {"GENERALE":[]}; } catch(e){ db = {"GENERALE":[]}; } if(!db["GENERALE"]) db["GENERALE"] = []; if(!db[currentLog]) currentLog = "GENERALE"; saveDB(); }
     
@@ -1036,7 +1116,8 @@
                 let rstS = (q.rstS || "59").toString().trim(); let rstR = (q.rstR || "59").toString().trim(); let exchS = (q.myRef || "001").toString().trim(); let exchR = (q.theirRef || "001").toString().trim(); let dxCall = (q.call || "").toString().toUpperCase().trim();
                 cab += `QSO: ${freqKHz.padEnd(6)} ${mode.padEnd(3)} ${d} ${t} ${myCall.padEnd(10)} ${rstS.padEnd(3)} ${exchS.padEnd(6)} ${dxCall.padEnd(10)} ${rstR.padEnd(3)} ${exchR}\n`;
             });
-            cab += "END-OF-LOG:\n"; const blob = new Blob([cab], { type: 'application/octet-stream' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${currentLog}_${new Date().toISOString().split('T')[0]}.cbr`; document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast("Export Cabrillo OK!");
+            cab += "END-OF-LOG:\n"; const blob = new Blob([cab], { type: 'application/octet-stream' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${currentLog}_${new Date().toISOString().split('T')[0]}.cbr`; document.body.appendChild(a); a.click();
+            document.body.removeChild(a); showToast("Export Cabrillo OK!");
         } catch (err) { alert("Errore Export: " + err.message); }
     }
 
@@ -1149,7 +1230,7 @@
     }
     
     function closeMedia() { document.getElementById('mediaModal').style.display = 'none'; currentViewBlob = null; }
-    
+
     function shareCurrentImage() {
         if(!currentViewBlob) return;
         const file = new File([currentViewBlob], "qsl_card.jpg", { type: "image/jpeg" });
@@ -1241,7 +1322,7 @@
     
     function createSnapshot(reason) { 
         if(!document.getElementById('autoSnapshotCheck').checked) return; 
-        const snap={id:Date.now(), time:new Date().toLocaleTimeString(), desc:reason, count:(db[currentLog]||[]).length, data:JSON.parse(JSON.stringify(db))}; 
+        const snap={id:Date.now(), time:new Date().toLocaleTimeString(), desc:reason, count:(db[currentLog]||[]).length, data:JSON.parse(JSON.stringify(db))};
         snapshots.unshift(snap); 
         if(snapshots.length>2) snapshots.pop(); 
         try { localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(snapshots)); renderSnapshots(); } 
@@ -1278,33 +1359,53 @@
     function deleteSnapshot(id) { snapshots=snapshots.filter(x=>x.id!==id); localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(snapshots)); renderSnapshots(); }
     function clearAllSnapshots() { if(confirm("Cancellare tutto?")){snapshots=[];localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(snapshots));renderSnapshots();}}
 
-    function saveUserData() { 
+    function saveUserData() {
+        const xmasCatEl = document.querySelector('input[name="xmasCategory"]:checked');
         const data = {
-            call:safeGetVal('myCall'), loc:safeGetVal('myLocator'), location:safeGetVal('myLocation'), 
+            call:safeGetVal('myCall'), loc:safeGetVal('myLocator'), location:safeGetVal('myLocation'),
             xmasCall:safeGetVal('xmasCall'), xmasEmail:safeGetVal('xmasEmail'), xmasUrl:safeGetVal('xmasUrl'),
+            xmasCategory: xmasCatEl ? xmasCatEl.value : "1",
+            xmasAutoUpload: document.getElementById('xmasAutoUpload') ? document.getElementById('xmasAutoUpload').checked : true,
             knCall:safeGetVal('knCall'), knEmail:safeGetVal('knEmail'), knUrl:safeGetVal('knUrl'),
             persRef: safeGetVal('myRef'),
             qslName: safeGetVal('qslName'), qslAddr: safeGetVal('qslAddr'), qslCity: safeGetVal('qslCity'), qslCountry: safeGetVal('qslCountry')
         };
-        localStorage.setItem(USER_DATA_KEY, JSON.stringify(data)); 
+        localStorage.setItem(USER_DATA_KEY, JSON.stringify(data));
     }
 
-    function loadUserData() { 
-        const d=JSON.parse(localStorage.getItem(USER_DATA_KEY)); 
-        if(d){ 
+    function loadUserData() {
+        const d=JSON.parse(localStorage.getItem(USER_DATA_KEY));
+        if(d){
             const s=id=>document.getElementById(id);
-            if(s('myCall')) s('myCall').value=d.call||""; if(s('myLocator')) s('myLocator').value=d.loc||""; if(s('myLocation')) s('myLocation').value=d.location||""; 
+            if(s('myCall')) s('myCall').value=d.call||""; if(s('myLocator')) s('myLocator').value=d.loc||""; if(s('myLocation')) s('myLocation').value=d.location||"";
             if(s('xmasCall')) s('xmasCall').value=d.xmasCall||""; if(s('xmasEmail')) s('xmasEmail').value=d.xmasEmail||""; if(s('xmasUrl') && d.xmasUrl) s('xmasUrl').value=d.xmasUrl;
+            if(d.xmasCategory !== undefined && d.xmasCategory !== null) {
+                const catVal = String(d.xmasCategory);
+                if(catVal === "1" || catVal === "2") {
+                    const catRadio = document.querySelector(`input[name="xmasCategory"][value="${catVal}"]`);
+                    if(catRadio) catRadio.checked = true;
+                }
+            }
+            if(d.xmasAutoUpload !== undefined && s('xmasAutoUpload')) {
+                s('xmasAutoUpload').checked = Boolean(d.xmasAutoUpload);
+            }
             if(s('knCall')) s('knCall').value=d.knCall||""; if(s('knEmail')) s('knEmail').value=d.knEmail||""; if(s('knUrl') && d.knUrl) s('knUrl').value=d.knUrl;
-            if(s('myRef')) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||""; 
+            if(s('myRef')) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||"";
             if(s('qslAddr')) s('qslAddr').value=d.qslAddr||""; if(s('qslCity')) s('qslCity').value=d.qslCity||""; if(s('qslCountry')) s('qslCountry').value=d.qslCountry||"";
-        } 
+        }
     }
 
     function saveConfigState() { 
         const state = {
             snap: document.getElementById('autoSnapshotCheck') ? document.getElementById('autoSnapshotCheck').checked : true,
-            panels: { config: document.getElementById('configPanel') && document.getElementById('configPanel').style.display === "block", advanced: document.getElementById('advancedFields') && document.getElementById('advancedFields').style.display === "block", xmas: document.getElementById('xmasContent') && document.getElementById('xmasContent').style.display === "block", kn: document.getElementById('knContent') && document.getElementById('knContent').style.display === "block", qsl: document.getElementById('qslLiveBox') && document.getElementById('qslLiveBox').style.display === "block", qso: document.getElementById('qsoTableContainer') && document.getElementById('qsoTableContainer').style.display === "block" }
+            panels: { 
+                config: document.getElementById('configPanel') && document.getElementById('configPanel').style.display === "block", 
+                advanced: document.getElementById('advancedFields') && document.getElementById('advancedFields').style.display === "block", 
+                xmas: document.getElementById('xmasContent') && document.getElementById('xmasContent').style.display === "block", 
+                kn: document.getElementById('knContent') && document.getElementById('knContent').style.display === "block", 
+                qsl: document.getElementById('qslLiveBox') && document.getElementById('qslLiveBox').style.display === "block", 
+                qso: document.getElementById('qsoTableContainer') && document.getElementById('qsoTableContainer').style.display === "block" 
+            }
         }; localStorage.setItem(CONFIG_KEY, JSON.stringify(state)); 
     }
 
@@ -1314,7 +1415,11 @@
             if(d.snap !== undefined && document.getElementById('autoSnapshotCheck')) { document.getElementById('autoSnapshotCheck').checked = d.snap; }
             if(d.panels) {
                 const applyState = (panelId, arrowId, isOpen) => { const p = document.getElementById(panelId); const a = document.getElementById(arrowId); if(p) p.style.display = isOpen ? "block" : "none"; if(a) a.innerText = isOpen ? "▲" : "▼"; };
-                applyState('configPanel', 'configArrow', d.panels.config); applyState('xmasContent', 'xmasArrow', d.panels.xmas); applyState('knContent', 'knArrow', d.panels.kn); applyState('qslLiveBox', 'qslToggleArrow', d.panels.qsl); applyState('qsoTableContainer', 'qsoArrow', d.panels.qso);
+                applyState('configPanel', 'configArrow', d.panels.config); 
+                applyState('xmasContent', 'xmasArrow', d.panels.xmas); 
+                applyState('knContent', 'knArrow', d.panels.kn); 
+                applyState('qslLiveBox', 'qslToggleArrow', d.panels.qsl); 
+                applyState('qsoTableContainer', 'qsoArrow', d.panels.qso);
                 const adv = document.getElementById('advancedFields'); if(adv) adv.style.display = d.panels.advanced ? "block" : "none";
             }
         } 
@@ -1326,28 +1431,248 @@
     function toggleCreate() { const a=document.getElementById('createLogArea'); a.style.display=(a.style.display==='block')?'none':'block'; }
     function doSearch() { const v=document.getElementById('searchInput').value.trim().toUpperCase(); if(v) { activeSearch=v; currentPage=1; renderUI(); showToast("Filtro: "+v); } }
     function resetSearch() { activeSearch=null; document.getElementById('searchInput').value=''; renderUI(); showToast("Filtro Reset"); }
+
     function changeRows(v) { rowsPerPage=parseInt(v); currentPage=1; renderUI(); }
     function changePage(d) { currentPage+=d; renderUI(); }
     function sortBy(c) { if(currentSort.col===c) currentSort.asc=!currentSort.asc; else { currentSort.col=c; currentSort.asc=true; } renderUI(); }
-    
-    async function uploadXmasLog() {
-        saveUserData();
-        const call = document.getElementById('xmasCall').value.trim().toUpperCase(); const email = document.getElementById('xmasEmail').value.trim(); const cat = document.querySelector('input[name="xmasCategory"]:checked').value; const catName = cat === "1" ? "Rookie" : "Open"; const url = document.getElementById('xmasUrl').value.trim();
-        if(!call || !email) return alert("Compila Nominativo ed Email!"); const logs = db[currentLog] || []; if(logs.length === 0) return alert("Il log è vuoto, niente da inviare.");
-        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:13>LogRadioPro\n<EOH>\n\n";
-        logs.forEach(q => { let qsoDate = (q.date||"").replace(/-/g, ""); let qsoTime = (q.timeOn||"").replace(/:/g, ""); let row = `<QSO_DATE:${qsoDate.length}>${qsoDate} <TIME_ON:${qsoTime.length}>${qsoTime} <CALL:${(q.call||"").length}>${q.call} <BAND:${(q.band||"").length}>${q.band} <MODE:${(q.mode||"").length}>${q.mode} <RST_SENT:${(q.rstS||"").length}>${q.rstS} <RST_RCVD:${(q.rstR||"").length}>${q.rstR} `; let note = (q.note || "").trim(); if (note) row += `<COMMENT:${note.length}>${note} `; adif += row + "<EOR>\n"; });
-        if(!confirm(`Trovati ${logs.length} QSO.\nVuoi inviarli al server Xmas?`)) return;
-        try { const formData = new FormData(); formData.append("callsign", call); formData.append("email", email); formData.append("category", catName); const file = new File([adif], `${call}_Xmas.adi`, { type: 'text/plain' }); formData.append("adif_file", file); const response = await fetch(url, { method: 'POST', body: formData }); if(response.ok) { alert("✅ Log inviato con successo al server Xmas!"); } else { alert("❌ Errore dal server. Controlla che il CORS o il CSRF siano configurati correttamente."); } } catch(e) { alert("❌ Errore di connessione o CORS: " + e.message); }
+
+    // ==========================================
+    // FUNZIONI UPLOAD ACTIVITY
+    // ==========================================
+    function formatAdifTag(tag, val) {
+        if (val === undefined || val === null) return "";
+        const s = String(val).trim();
+        return s.length > 0 ? `<${tag}:${s.length}>${s} ` : "";
     }
 
-    async function uploadKeyNightLog() {
+    function buildActivityAdif(logs, extraKeyNight = false, includeHeader = true) {
+        let adif = includeHeader
+            ? "Generato da Log Radio Pro Live Editor\n<PROGRAMID:11>LogRadioPro\n<ADIF_VER:5>3.1.4\n<EOH>\n\n"
+            : "<EOH>";
+        logs.forEach(q => {
+            const qsoDate = (q.date || "").trim().replace(/-/g, "");
+            const qsoTimeOn = (q.timeOn || "").trim().replace(/:/g, "");
+            const qsoTimeOff = (q.timeOff || q.timeOn || "").trim().replace(/:/g, "");
+            let row = "";
+            row += formatAdifTag("QSO_DATE", qsoDate);
+            row += formatAdifTag("TIME_ON", qsoTimeOn);
+            row += formatAdifTag("TIME_OFF", qsoTimeOff);
+            row += formatAdifTag("CALL", q.call);
+            row += formatAdifTag("BAND", q.band);
+            row += formatAdifTag("MODE", q.mode);
+            row += formatAdifTag("RST_SENT", q.rstS);
+            row += formatAdifTag("RST_RCVD", q.rstR);
+            if (extraKeyNight) {
+                row += formatAdifTag("APP_KEYNIGHT_TYPE", q.keyType);
+            }
+            row += formatAdifTag("COMMENT", q.note);
+            adif += row + "<EOR>\n";
+        });
+        return adif;
+    }
+
+    async function sendAdifToServer({
+        url,
+        fields,
+        fileFieldName = 'adif_file',
+        fileName,
+        adifContent = null,
+        asUrlEncoded = false,
+        targetFrame = '_blank',
+        onComplete = null,
+        sendMode = 'form',
+        label,
+        silent = false
+    }) {
+        if (!/^https?:\/\//i.test(url)) {
+            if (typeof onComplete === 'function') onComplete(false, true);
+            if (silent) return showToast(`URL server ${label} non valido!`);
+            return alert("URL server non valido! Deve iniziare con https:// o http://");
+        }
+
+        if (sendMode === 'form') {
+            try {
+                const form = document.getElementById('externalUploadForm');
+                form.innerHTML = '';
+                form.action = url;
+                form.target = targetFrame || '_blank';
+                form.enctype = asUrlEncoded
+                    ? 'application/x-www-form-urlencoded'
+                    : 'multipart/form-data';
+
+                Object.entries(fields).forEach(([key, val]) => {
+                    const strVal = String(val);
+                    if (strVal.includes('\n')) {
+                        const ta = document.createElement('textarea');
+                        ta.name = key;
+                        ta.value = strVal;
+                        form.appendChild(ta);
+                    } else {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = key;
+                        input.value = strVal;
+                        form.appendChild(input);
+                    }
+                });
+
+                if (!asUrlEncoded && adifContent !== null) {
+                    const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
+                    const fileInput = document.createElement('input');
+                    fileInput.type = 'file';
+                    fileInput.name = fileFieldName;
+                    const dt = new DataTransfer();
+                    dt.items.add(adifFile);
+                    fileInput.files = dt.files;
+                    form.appendChild(fileInput);
+                }
+
+                if (targetFrame === 'hiddenUploadFrame' && typeof onComplete === 'function') {
+                    if (pendingUploadTimer) clearTimeout(pendingUploadTimer);
+                    pendingUploadCallback = (timedOut) => onComplete(timedOut, false);
+                    pendingUploadTimer = setTimeout(() => {
+                        if (!pendingUploadCallback) return;
+                        const cb = pendingUploadCallback;
+                        pendingUploadCallback = null;
+                        pendingUploadTimer = null;
+                        cb(true);
+                    }, 15000);
+                }
+
+                form.submit();
+                showToast(targetFrame === 'hiddenUploadFrame'
+                    ? `Invio ${label} in corso...`
+                    : `Invio ${label} aperto in una nuova scheda!`);
+            } catch (err) {
+                pendingUploadCallback = null;
+                if (pendingUploadTimer) {
+                    clearTimeout(pendingUploadTimer);
+                    pendingUploadTimer = null;
+                }
+                if (typeof onComplete === 'function') onComplete(false, true);
+                if (silent) return showToast(`Errore invio automatico ${label}: ${err.message}`);
+                alert("Il browser non supporta l'invio automatico tramite form: " + err.message);
+            }
+            return;
+        }
+
+        if (!confirm(`Invio silenzioso al server ${label}.\nNota: senza header CORS sul server la pagina non può leggere la conferma.\n\nProcedere?`)) {
+            if (typeof onComplete === 'function') onComplete(false, true);
+            return;
+        }
+        try {
+            let body;
+            if (asUrlEncoded) {
+                body = new URLSearchParams();
+                Object.entries(fields).forEach(([key, val]) => body.append(key, String(val)));
+            } else {
+                body = new FormData();
+                Object.entries(fields).forEach(([key, val]) => body.append(key, val));
+                if (adifContent !== null) {
+                    const adifFile = new File([adifContent], fileName, { type: 'text/plain' });
+                    body.append(fileFieldName, adifFile);
+                }
+            }
+
+            await fetch(url, { method: 'POST', mode: 'no-cors', body });
+            if (typeof onComplete === 'function') {
+                onComplete(false, false);
+            } else {
+                alert(`⚠️ Richiesta inviata al server ${label} (modalità no-cors).\n\nIl browser non può leggere la risposta perché il server non espone l'header CORS.\nVerifica sul sito che il log risulti caricato prima di riprovare.`);
+            }
+        } catch (e) {
+            if (typeof onComplete === 'function') onComplete(false, true);
+            alert("❌ Errore di rete durante l'invio: " + e.message);
+        }
+    }
+
+    async function uploadXmasLog(options = {}) {
+        const silent = Boolean(options && options.silent);
+        const logName = (options && options.logName) ? options.logName : currentLog;
+        if (!silent) saveUserData();
+
+        const call = safeGetVal('xmasCall').trim().toUpperCase();
+        const email = safeGetVal('xmasEmail').trim();
+        const catEl = document.querySelector('input[name="xmasCategory"]:checked');
+        const categoryId = catEl ? catEl.value : "1"; // "1" = ROOKIE, "2" = OPEN
+        const url = safeGetVal('xmasUrl').trim();
+
+        if (!call || !email) {
+            if (silent) {
+                showToast("QSO salvato (compila Call ed Email Xmas per l'invio auto)");
+                return;
+            }
+            return alert("Compila Nominativo ed Email!");
+        }
+        const logs = db[logName] || [];
+        if (logs.length === 0) {
+            if (silent) return;
+            return alert("Il log è vuoto, niente da inviare.");
+        }
+
+        const btn = document.getElementById('btnXmasUpload');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = "⏳ INVIO IN CORSO...";
+        }
+
+        const adif = buildActivityAdif(logs, false, false);
+        await sendAdifToServer({
+            url,
+            fields: {
+                call: call,
+                email: email,
+                adif: adif,
+                category_id: categoryId
+            },
+            asUrlEncoded: true,
+            targetFrame: 'hiddenUploadFrame',
+            onComplete: (timedOut, failed) => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = "📤 INVIA LOG ORA";
+                }
+                if (failed) return;
+                if (timedOut) {
+                    showToast("Invio Xmas terminato — verifica la classifica.");
+                } else {
+                    showToast(silent ? "QSO salvato e log Xmas inviato!" : "Log Xmas inviato al server!");
+                }
+            },
+            sendMode: 'form',
+            label: "Xmas",
+            silent
+        });
+    }
+
+    async function uploadKeyNightLog(sendMode = 'form') {
         saveUserData();
-        const call = document.getElementById('knCall').value.trim().toUpperCase(); const email = document.getElementById('knEmail').value.trim(); const dateFilter = document.getElementById('knDateFilter').value; const keyFilter = document.getElementById('knKeyFilter').value; const url = document.getElementById('knUrl').value.trim();
-        if(!call || !email || !dateFilter) return alert("Compila Nominativo, Email e Data Evento!"); const logs = db[currentLog] || []; const filteredLogs = logs.filter(q => q.date === dateFilter && q.keyType === keyFilter); if(filteredLogs.length === 0) { return alert(`Nessun QSO trovato in data ${dateFilter} con il tasto "${keyFilter}".`); }
-        let adif = "Generato da Log Radio Pro Live Editor\n<PROGRAMID:13>LogRadioPro\n<EOH>\n\n";
-        filteredLogs.forEach(q => { let qsoDate = (q.date||"").replace(/-/g, ""); let qsoTime = (q.timeOn||"").replace(/:/g, ""); let row = `<QSO_DATE:${qsoDate.length}>${qsoDate} <TIME_ON:${qsoTime.length}>${qsoTime} <CALL:${(q.call||"").length}>${q.call} <BAND:${(q.band||"").length}>${q.band} <MODE:${(q.mode||"").length}>${q.mode} <RST_SENT:${(q.rstS||"").length}>${q.rstS} <RST_RCVD:${(q.rstR||"").length}>${q.rstR} <APP_KEYNIGHT_TYPE:${(q.keyType||"").length}>${q.keyType} `; let note = (q.note || "").trim(); if (note) row += `<COMMENT:${note.length}>${note} `; adif += row + "<EOR>\n"; });
-        if(!confirm(`Trovati ${filteredLogs.length} QSO per il ${dateFilter} con ${keyFilter}.\nVuoi inviarli al server?`)) return;
-        try { const formData = new FormData(); formData.append("callsign", call); formData.append("email", email); formData.append("key_type", keyFilter); const file = new File([adif], `${call}_${dateFilter}_${keyFilter}.adi`, { type: 'text/plain' }); formData.append("adif_file", file); const response = await fetch(url, { method: 'POST', body: formData }); if(response.ok) { alert("✅ Log inviato con successo al server Key Night!"); } else { alert("❌ Errore dal server. Controlla che il CORS o il CSRF siano configurati correttamente."); } } catch(e) { alert("❌ Errore di connessione o CORS: " + e.message); }
+        const call = document.getElementById('knCall').value.trim().toUpperCase();
+        const email = document.getElementById('knEmail').value.trim();
+        const dateFilter = document.getElementById('knDateFilter').value;
+        const keyFilter = document.getElementById('knKeyFilter').value;
+        const url = document.getElementById('knUrl').value.trim();
+
+        if (!call || !email || !dateFilter) return alert("Compila Nominativo, Email e Data Evento!");
+        const logs = db[currentLog] || [];
+        const filteredLogs = logs.filter(q => q.date === dateFilter && q.keyType === keyFilter);
+        if (filteredLogs.length === 0) {
+            return alert(`Nessun QSO trovato in data ${dateFilter} con il tasto "${keyFilter}".`);
+        }
+
+        const safeKey = keyFilter.replace(/\s+/g, '_');
+        const adif = buildActivityAdif(filteredLogs, true, true);
+        await sendAdifToServer({
+            url,
+            fields: { callsign: call, email: email, key_type: keyFilter },
+            fileFieldName: 'adif_file',
+            fileName: `${call}_${dateFilter}_${safeKey}.adi`,
+            adifContent: adif,
+            asUrlEncoded: false,
+            targetFrame: '_blank',
+            sendMode,
+            label: "Key Night"
+        });
     }
 
     function printQSLImage() {
