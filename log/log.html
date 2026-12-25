@@ -735,10 +735,20 @@
     function toggleExchInput() { const t = safeGetVal('c_exchType'); const box = document.getElementById('fixedValBox'); if(box) box.style.display = (t === "FIXED") ? "block" : "none"; }
 
     function autoStartTime() {
-        const c = safeGetVal('call'); const tOn = document.getElementById('timeOn');
-        if(c.length===0) { qsoStarted=false; return; }
-        if(editIdx===-1 && (!qsoStarted || (tOn && tOn.value===""))) { if(tOn) tOn.value=getUTCTime(); qsoStarted=true; syncLiveQsoData(); }
-        if(editIdx===-1 && isContestMode()) {
+        const c = safeGetVal('call').trim();
+        const tOn = document.getElementById('timeOn');
+        const tOff = document.getElementById('timeOff');
+        if(c.length === 0) {
+            qsoStarted = false;
+            if(editIdx === -1) {
+                if(tOn) tOn.value = "";
+                if(tOff) tOff.value = "";
+                syncLiveQsoData();
+            }
+            return;
+        }
+        if(editIdx === -1 && (!qsoStarted || (tOn && tOn.value === ""))) { if(tOn) tOn.value = getUTCTime(); qsoStarted = true; syncLiveQsoData(); }
+        if(editIdx === -1 && isContestMode()) {
             const m = logMeta[currentLog]; const myRef = document.getElementById('myRef');
             if(myRef && myRef.value === "") { if (m.exchType === "FIXED") myRef.value = m.fixedVal || ""; else myRef.value = String((db[currentLog]||[]).length + 1).padStart(3, '0'); }
         }
