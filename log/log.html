@@ -260,7 +260,7 @@
             <label style="color:#000;">CATEGORIA</label>
             <div class="radio-group">
                 <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="1" checked onchange="saveUserData()"> <span>ROOKIE</span></label>
-                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="2" onchange="saveUserData()"> <span>OPEN</span></label>
+                <label class="radio-item" style="color:#000;"><input type="radio" name="xmasCategory" value="2" onchange="saveUserData()"> <span>SENIOR</span></label>
             </div>
             <div class="checkbox-container" style="background:rgba(255,255,255,0.7); padding:8px; border-radius:4px; margin-bottom:10px; border:1px solid #e6b0aa; display:flex; align-items:center; gap:6px;">
                 <input type="checkbox" id="xmasAutoUpload" checked onchange="saveUserData()" style="width:auto; margin:0;">
@@ -308,7 +308,8 @@
         </div>
         <div class="row"><div class="col"><label>INIZIO (UTC)</label><input type="time" id="timeOn" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div><div class="col"><label>FINE (UTC)</label><input type="time" id="timeOff" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div></div>
         <div id="xmasLiveScoreBox" class="xmas-live-score"></div>
-        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><button id="btnQRZ" class="btn-qrz" onclick="openQRZ()">🔍 QRZ</button></div><div id="dupeAlert"></div></div></div>
+        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><button id="btnQRZ" class="btn-qrz" onclick="
+        QRZ()">🔍 QRZ</button></div><div id="dupeAlert"></div></div></div>
         
         <div class="hide-in-contest">
             <div class="row"><div class="col"><label>NOME</label><input type="text" id="name"></div><div class="col"><label>QTH</label><input type="text" id="qth"></div></div>
@@ -1648,7 +1649,7 @@
         const call = safeGetVal('xmasCall').trim().toUpperCase();
         const email = safeGetVal('xmasEmail').trim();
         const catEl = document.querySelector('input[name="xmasCategory"]:checked');
-        const categoryId = catEl ? catEl.value : "1"; // "1" = ROOKIE, "2" = OPEN
+        const categoryId = catEl ? catEl.value : "1"; // "1" = ROOKIE, "2" = SENIOR
         const url = safeGetVal('xmasUrl').trim();
 
         if (!call || !email) {
