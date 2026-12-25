@@ -108,6 +108,9 @@
         .radio-group { display: flex; gap: 20px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 4px; margin-bottom: 10px; border: 1px solid #e6b0aa; }
         .radio-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
         .xmas-score-banner { display: none; background: linear-gradient(135deg, #c0392b, #8e44ad); color: white; padding: 10px 14px; border-radius: 6px; margin-bottom: 10px; font-weight: bold; font-size: 1.05em; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .xmas-live-score { display: none; background: rgba(192, 57, 43, 0.1); border: 2px solid #c0392b; border-radius: 6px; padding: 8px 10px; margin: 4px 0 8px 0; font-size: 0.9em; font-weight: bold; text-align: center; color: var(--text-color); transition: all 0.25s ease; }
+        .xmas-live-score.scored { background: rgba(39, 174, 96, 0.14); border-color: #27ae60; }
+        .xmas-live-score.maxed { background: rgba(243, 156, 18, 0.2); border-color: #f39c12; }
 
         /* --- STILI ISOLATI QSL EDITOR LIVE --- */
         .qsl-editor-btn { display: flex; justify-content: space-between; align-items: center; background: #2980b9; color: white; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1.1em; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: background 0.3s; }
@@ -303,7 +306,8 @@
             <div class="col"><label>DATA</label><input type="date" id="date" oninput="syncLiveQsoData()"></div>
             <div id="freqCol" class="col"><label>FREQ</label><input type="number" id="freq" step="0.0001" oninput="syncLiveQsoData()"></div>
         </div>
-        <div class="row"><div class="col"><label>INIZIO (UTC)</label><input type="time" id="timeOn" oninput="syncLiveQsoData()"></div><div class="col"><label>FINE (UTC)</label><input type="time" id="timeOff" oninput="syncLiveQsoData()"></div></div>
+        <div class="row"><div class="col"><label>INIZIO (UTC)</label><input type="time" id="timeOn" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div><div class="col"><label>FINE (UTC)</label><input type="time" id="timeOff" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div></div>
+        <div id="xmasLiveScoreBox" class="xmas-live-score"></div>
         <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><button id="btnQRZ" class="btn-qrz" onclick="openQRZ()">🔍 QRZ</button></div><div id="dupeAlert"></div></div></div>
         
         <div class="hide-in-contest">
@@ -556,6 +560,44 @@
         return { mins: wholeMins, pts: pts };
     }
 
+    function updateXmasLiveScore() {
+        const box = document.getElementById('xmasLiveScoreBox');
+        if (!box) return;
+        if (!isXmasLogName(currentLog)) {
+            box.style.display = 'none';
+            return;
+        }
+        box.style.display = 'block';
+        const timeOn = safeGetVal('timeOn').trim();
+        const timeOff = safeGetVal('timeOff').trim();
+
+        if (!timeOn) {
+            box.className = 'xmas-live-score';
+            box.innerHTML = '⏱️ Punteggio QSO Live: <span style="font-weight:normal;">inserisci nominativo o ora di inizio (UTC)</span>';
+            return;
+        }
+
+        const isLive = !timeOff;
+        const effectiveEnd = isLive ? getUTCTime() : timeOff;
+        const { mins, pts } = calcXmasPoints({ timeOn: timeOn, timeOff: effectiveEnd });
+
+        let statusClass = 'xmas-live-score';
+        let extraHint = '';
+        if (pts >= 30) {
+            statusClass += ' maxed';
+            extraHint = ' • 🏆 MAX 30 pt!';
+        } else if (pts > 0) {
+            statusClass += ' scored';
+        } else {
+            const missing = Math.max(1, 5 - mins);
+            extraHint = ` • mancano ${missing} min al 1° pt`;
+        }
+
+        const modeLabel = isLive ? `In corso (${effectiveEnd} UTC)` : `Durata impostata`;
+        box.className = statusClass;
+        box.innerHTML = `⏱️ ${modeLabel}: <b>${mins} min</b> → 🎄 <span style="font-size:1.1em;">${pts} pt</span><span style="font-weight:normal; font-size:0.9em;">${extraHint}</span>`;
+    }
+
     function initHiddenUploadFrame() {
         const frame = document.getElementById('hiddenUploadFrame');
         if (!frame) return;
@@ -602,6 +644,7 @@
         syncLiveQsoData(); 
         
         loadConfigState(); renderUI(); loadDraft(); renderSnapshots();
+        setInterval(updateXmasLiveScore, 1000);
         try { initImageDB(); } catch(e) { console.error("ImageDB:", e); }
     };
 
@@ -777,7 +820,7 @@
         
         try {
             const timeOffEl = document.getElementById('timeOff'); const timeOnEl = document.getElementById('timeOn');
-            if(editIdx === -1 && timeOffEl) timeOffEl.value = getUTCTime();
+            if(editIdx === -1 && timeOffEl && !timeOffEl.value) timeOffEl.value = getUTCTime();
             let tf = (timeOffEl ? timeOffEl.value : "") || (timeOnEl ? timeOnEl.value : "");
             if(!db[currentLog]) db[currentLog] = []; 
             
@@ -972,6 +1015,7 @@
         document.getElementById('qsoCount').innerText = (db[currentLog]||[]).length;
         
         updateFormVisibility();
+        updateXmasLiveScore();
         if(isContestMode() && logMeta[currentLog]) { const mc = logMeta[currentLog]; const cName = document.getElementById('c_name'); if(cName) cName.value = mc.name || "CQ-TEST"; const cExch = document.getElementById('c_exchType'); if(cExch) cExch.value = mc.exchType || "SERIAL"; const cFix = document.getElementById('c_fixedVal'); if(cFix) cFix.value = mc.fixedVal || ""; toggleExchInput(); }
         
         let fullList = (db[currentLog]||[]).map((x,i) => {
@@ -1734,6 +1778,7 @@
         }
         const toCallEl = document.getElementById('txt_qsl_toCall'); if(toCallEl && call !== undefined) toCallEl.value = call;
         const qsoDataEl = document.getElementById('txt_qsl_qsoData'); if(qsoDataEl && qsoDataStr !== undefined) qsoDataEl.value = qsoDataStr;
+        updateXmasLiveScore();
         renderQSL();
     }
 
