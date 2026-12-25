@@ -63,7 +63,8 @@
         .row { display: flex; gap: 5px; } .col { flex: 1; }
         label { font-size: 0.75em; font-weight: bold; color: var(--text-color); opacity: 0.8; display:block; margin-bottom:2px; text-transform: uppercase;}
         .call-row { display: flex; gap: 5px; align-items: flex-end; } .call-input-wrapper { flex: 1; }
-        .btn-qrz { padding: 9px 15px; background: #2980b9; color: white; margin-bottom: 5px; height: 42px; display: flex; align-items: center; }
+        .btn-qrz { padding: 9px 15px; background: #2980b9; color: white; margin: 0; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: bold; font-size: 13px; text-decoration: none; cursor: pointer; white-space: nowrap; transition: filter 0.2s; }
+        .btn-qrz:hover { filter: brightness(1.1); }
         
         .snapshot-list { list-style: none; padding: 0; margin: 10px 0; max-height: 200px; overflow-y: auto; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 4px; }
         .snapshot-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #555; font-size: 0.9em; color: var(--text-color); }
@@ -308,8 +309,7 @@
         </div>
         <div class="row"><div class="col"><label>INIZIO (UTC)</label><input type="time" id="timeOn" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div><div class="col"><label>FINE (UTC)</label><input type="time" id="timeOff" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div></div>
         <div id="xmasLiveScoreBox" class="xmas-live-score"></div>
-        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><button id="btnQRZ" class="btn-qrz" onclick="
-        QRZ()">🔍 QRZ</button></div><div id="dupeAlert"></div></div></div>
+        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><a id="btnQRZ" class="btn-qrz" target="_blank" rel="noopener noreferrer" onclick="return openQRZ(event)">🔍 QRZ</a></div><div id="dupeAlert"></div></div></div>
         
         <div class="hide-in-contest">
             <div class="row"><div class="col"><label>NOME</label><input type="text" id="name"></div><div class="col"><label>QTH</label><input type="text" id="qth"></div></div>
@@ -513,6 +513,7 @@
     let liveCallFilter=""; let map=null; let imageDB=null; 
     let currentViewBlob = null;
     let toastTimer = null;
+    let lastLiveScoreState = "";
 
     // --- STATO INVIO IFRAME NASCOSTO ---
     let pendingUploadCallback = null;
@@ -565,38 +566,45 @@
         const box = document.getElementById('xmasLiveScoreBox');
         if (!box) return;
         if (!isXmasLogName(currentLog)) {
-            box.style.display = 'none';
+            if (box.style.display !== 'none') box.style.display = 'none';
+            lastLiveScoreState = "";
             return;
         }
-        box.style.display = 'block';
+        if (box.style.display !== 'block') box.style.display = 'block';
         const timeOn = safeGetVal('timeOn').trim();
         const timeOff = safeGetVal('timeOff').trim();
 
-        if (!timeOn) {
-            box.className = 'xmas-live-score';
-            box.innerHTML = '⏱️ Punteggio QSO Live: <span style="font-weight:normal;">inserisci nominativo o ora di inizio (UTC)</span>';
-            return;
-        }
-
-        const isLive = !timeOff;
-        const effectiveEnd = isLive ? getUTCTime() : timeOff;
-        const { mins, pts } = calcXmasPoints({ timeOn: timeOn, timeOff: effectiveEnd });
-
         let statusClass = 'xmas-live-score';
-        let extraHint = '';
-        if (pts >= 30) {
-            statusClass += ' maxed';
-            extraHint = ' • 🏆 MAX 30 pt!';
-        } else if (pts > 0) {
-            statusClass += ' scored';
+        let nextHtml = '';
+
+        if (!timeOn) {
+            nextHtml = '⏱️ Punteggio QSO Live: <span style="font-weight:normal;">inserisci nominativo o ora di inizio (UTC)</span>';
         } else {
-            const missing = Math.max(1, 5 - mins);
-            extraHint = ` • mancano ${missing} min al 1° pt`;
+            const isLive = !timeOff;
+            const effectiveEnd = isLive ? getUTCTime() : timeOff;
+            const { mins, pts } = calcXmasPoints({ timeOn: timeOn, timeOff: effectiveEnd });
+
+            let extraHint = '';
+            if (pts >= 30) {
+                statusClass += ' maxed';
+                extraHint = ' • 🏆 MAX 30 pt!';
+            } else if (pts > 0) {
+                statusClass += ' scored';
+            } else {
+                const missing = Math.max(1, 5 - mins);
+                extraHint = ` • mancano ${missing} min al 1° pt`;
+            }
+
+            const modeLabel = isLive ? `In corso (${effectiveEnd} UTC)` : `Durata impostata`;
+            nextHtml = `⏱️ ${modeLabel}: <b>${mins} min</b> → 🎄 <span style="font-size:1.1em;">${pts} pt</span><span style="font-weight:normal; font-size:0.9em;">${extraHint}</span>`;
         }
 
-        const modeLabel = isLive ? `In corso (${effectiveEnd} UTC)` : `Durata impostata`;
-        box.className = statusClass;
-        box.innerHTML = `⏱️ ${modeLabel}: <b>${mins} min</b> → 🎄 <span style="font-size:1.1em;">${pts} pt</span><span style="font-weight:normal; font-size:0.9em;">${extraHint}</span>`;
+        const stateKey = statusClass + '|' + nextHtml;
+        if (stateKey !== lastLiveScoreState) {
+            box.className = statusClass;
+            box.innerHTML = nextHtml;
+            lastLiveScoreState = stateKey;
+        }
     }
 
     function initHiddenUploadFrame() {
@@ -625,6 +633,7 @@
             callEl.addEventListener('input', (e)=>{ 
                 autoStartTime(); 
                 checkDupe(); 
+                updateQRZLink();
                 liveCallFilter=e.target.value.trim().toUpperCase(); 
                 currentPage=1; 
                 renderUI(); 
@@ -644,7 +653,7 @@
         loadQslTemplate(); 
         syncLiveQsoData(); 
         
-        loadConfigState(); renderUI(); loadDraft(); renderSnapshots();
+        loadConfigState(); renderUI(); loadDraft(); updateQRZLink(); renderSnapshots();
         setInterval(updateXmasLiveScore, 1000);
         try { initImageDB(); } catch(e) { console.error("ImageDB:", e); }
     };
@@ -1300,7 +1309,33 @@
     }
 
     function loc2latlon(loc) { loc = loc.toUpperCase(); let lon = (loc.charCodeAt(0)-65)*20 + (loc.charCodeAt(2)-48)*2; let lat = (loc.charCodeAt(1)-65)*10 + (loc.charCodeAt(3)-48); if(loc.length >= 6) { lon += (loc.charCodeAt(4)-65)/12 + 1/24; lat += (loc.charCodeAt(5)-65)/24 + 1/48; } else { lon+=1; lat+=0.5; } return {lat: lat-90, lon: lon-180}; }
-    function openQRZ() { const c=document.getElementById('call').value.trim(); if(c) window.open('https://www.qrz.com/db/'+c,'_blank'); else alert("Manca Call!"); }
+
+    function getQRZUrl() {
+        const c = safeGetVal('call').trim().toUpperCase().replace(/\s+/g, '');
+        if (!c) return "";
+        return 'https://www.qrz.com/db/' + encodeURIComponent(c).replace(/%2F/gi, '/');
+    }
+
+    function updateQRZLink() {
+        const btn = document.getElementById('btnQRZ');
+        if (!btn) return;
+        const url = getQRZUrl();
+        if (url) btn.href = url;
+        else btn.removeAttribute('href');
+    }
+
+    function openQRZ(e) {
+        const url = getQRZUrl();
+        if (!url) {
+            if (e) e.preventDefault();
+            alert("Manca Call!");
+            return false;
+        }
+        const btn = document.getElementById('btnQRZ');
+        if (btn) btn.href = url;
+        return true;
+    }
+
     function toggleSolar() { const p=document.getElementById('solarContent'); p.style.display=(p.style.display==='block')?'none':'block'; }
     function initTheme() { const theme=localStorage.getItem('theme')||'light'; document.documentElement.setAttribute('data-theme', theme); }
     function toggleTheme() { const curr=document.documentElement.getAttribute('data-theme'); const next=(curr==='dark')?'light':'dark'; document.documentElement.setAttribute('data-theme',next); localStorage.setItem('theme',next); }
@@ -1789,6 +1824,7 @@
         }
         const toCallEl = document.getElementById('txt_qsl_toCall'); if(toCallEl && call !== undefined) toCallEl.value = call;
         const qsoDataEl = document.getElementById('txt_qsl_qsoData'); if(qsoDataEl && qsoDataStr !== undefined) qsoDataEl.value = qsoDataStr;
+        updateQRZLink();
         updateXmasLiveScore();
         renderQSL();
     }
