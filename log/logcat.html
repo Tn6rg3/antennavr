@@ -117,7 +117,10 @@
         .cat-config-box { background: rgba(23, 162, 184, 0.08); border: 2px solid #17a2b8; border-radius: 8px; padding: 12px; margin-bottom: 15px; }
         .cat-status-pill { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; color: white; background: #7f8c8d; }
         .cat-status-pill.connected { background: #27ae60; }
-        .cat-log-box { background: #111; color: #0f0; font-family: 'Courier New', monospace; font-size: 0.78em; padding: 6px; border-radius: 4px; max-height: 90px; overflow-y: auto; margin-top: 6px; white-space: pre-wrap; word-break: break-all; }
+        .cat-msg-bar { display: none; font-size: 0.82em; padding: 6px 8px; border-radius: 4px; margin-bottom: 8px; font-weight: bold; }
+        .cat-msg-bar.err { display: block; background: rgba(192, 57, 43, 0.15); border: 1px solid #c0392b; color: #c0392b; }
+        .cat-msg-bar.ok { display: block; background: rgba(39, 174, 96, 0.15); border: 1px solid #27ae60; color: #1e8449; }
+        .cat-log-box { background: #111; color: #0f0; font-family: 'Courier New', monospace; font-size: 0.78em; padding: 6px; border-radius: 4px; max-height: 110px; overflow-y: auto; margin-top: 6px; white-space: pre-wrap; word-break: break-all; }
         .cw-live-panel { display: none; background: rgba(23, 162, 184, 0.1); border: 2px solid #17a2b8; padding: 10px; border-radius: 8px; margin: 10px 0; }
         .cw-live-input { width: 100%; padding: 10px; border: 2px solid #17a2b8; border-radius: 4px; background: var(--input-bg); color: var(--input-text); font-family: 'Courier New', monospace; font-size: 16px; font-weight: bold; text-transform: uppercase; resize: vertical; min-height: 54px; }
 
@@ -217,14 +220,15 @@
                     <button type="button" id="btnCatDisconnect" class="btn-red" style="width:100%; padding:10px; display:none;" onclick="disconnectCAT()">⛔ DISCONNETTI CAT</button>
                 </div>
             </div>
+            <div id="catMsgBar" class="cat-msg-bar"></div>
             <small id="catSupportInfo" style="display:block; margin-bottom:10px; opacity:0.85;"></small>
 
             <div class="row">
                 <div class="col">
                     <label>PRESET RADIO (Modificabile)</label>
                     <select id="catPreset" onchange="applyCatPreset(this.value)">
+                        <option value="YAESU">Yaesu FTDX3000 / 891 / 991A / DX10 (CP2105)</option>
                         <option value="KENWOOD">Kenwood / Elecraft / Xiegu (ASCII)</option>
-                        <option value="YAESU">Yaesu FT-891 / 991A / DX10 / 710 (ASCII)</option>
                         <option value="ICOM">Icom CI-V (HEX - es. IC-7300)</option>
                         <option value="CUSTOM">Personalizzato</option>
                     </select>
@@ -234,8 +238,8 @@
                     <select id="catBaud" onchange="saveCatConfig()">
                         <option value="4800">4800</option>
                         <option value="9600">9600</option>
-                        <option value="19200" selected>19200</option>
-                        <option value="38400">38400</option>
+                        <option value="19200">19200</option>
+                        <option value="38400" selected>38400</option>
                         <option value="57600">57600</option>
                         <option value="115200">115200</option>
                     </select>
@@ -272,7 +276,7 @@
             </div>
 
             <details style="margin-top:6px;">
-                <summary style="cursor:pointer; font-weight:bold; color:#17a2b8; font-size:0.9em;">🛠️ Comandi CAT Personalizzati (Frequenza &amp; CW)</summary>
+                <summary style="cursor:pointer; font-weight:bold; color:#17a2b8; font-size:0.9em;">🛠️ Comandi CAT Personalizzati &amp; Monitor RX/TX</summary>
                 <div style="margin-top:8px;">
                     <div class="row">
                         <div class="col">
@@ -293,7 +297,7 @@
                     <div class="row">
                         <div class="col">
                             <label>COMANDO INVIO CW (usa {TEXT})</label>
-                            <input type="text" id="catCmdCw" value="KY {TEXT};" placeholder="Es. KY {TEXT}; oppure KY0{TEXT};" onchange="saveCatConfig()">
+                            <input type="text" id="catCmdCw" value="KY0{TEXT};" placeholder="Es. KY0{TEXT}; oppure KY {TEXT};" onchange="saveCatConfig()">
                         </div>
                         <div class="col">
                             <label>COMANDO STOP CW</label>
@@ -659,20 +663,20 @@
 
     // --- VARIABILI USB CAT & CW LIVE ---
     const CAT_PRESETS = {
-        KENWOOD: { baud: 19200, protoMode: 'ASCII', cmdFreq: 'FA;', freqRegex: 'FA0*(\\d+);', freqDiv: 1000000, cmdCw: 'KY {TEXT};', cmdCwStop: 'KY0;', cwDelay: 120 },
         YAESU:   { baud: 38400, protoMode: 'ASCII', cmdFreq: 'FA;', freqRegex: 'FA0*(\\d+);', freqDiv: 1000000, cmdCw: 'KY0{TEXT};', cmdCwStop: 'KY0;', cwDelay: 120 },
+        KENWOOD: { baud: 19200, protoMode: 'ASCII', cmdFreq: 'FA;', freqRegex: 'FA0*(\\d+);', freqDiv: 1000000, cmdCw: 'KY {TEXT};', cmdCwStop: 'KY0;', cwDelay: 120 },
         ICOM:    { baud: 19200, protoMode: 'HEX',   cmdFreq: 'FE FE 94 E0 03 FD', freqRegex: '', freqDiv: 1000000, cmdCw: 'FE FE 94 E0 17 {TEXT} FD', cmdCwStop: 'FE FE 94 E0 17 FF FD', cwDelay: 120 }
     };
     let catConfig = {
-        preset: 'KENWOOD', baud: 19200, protoMode: 'ASCII', pollMs: 1000,
+        preset: 'YAESU', baud: 38400, protoMode: 'ASCII', pollMs: 1000,
         enableFreq: true, enableCw: true, autoConnect: true,
         cmdFreq: 'FA;', freqRegex: 'FA0*(\\d+);', freqDiv: 1000000,
-        cmdCw: 'KY {TEXT};', cmdCwStop: 'KY0;', cwDelay: 120
+        cmdCw: 'KY0{TEXT};', cmdCwStop: 'KY0;', cwDelay: 120
     };
     let catConnected = false;
     let catTransport = null; // 'serial' | 'webusb'
     let catSerialPort = null, catSerialReader = null, catSerialWriter = null;
-    let catUsbDevice = null, catUsbIface = 0, catUsbEpIn = 0, catUsbEpOut = 0;
+    let catUsbDevice = null, catUsbIface = 0, catUsbEpIn = null, catUsbEpOut = null, catUsbClaimedIfaces = [];
     let catKeepReading = false;
     let catPollTimer = null;
     let catAsciiBuffer = "";
@@ -806,6 +810,15 @@
         const cwEl = document.getElementById('cwLiveInput');
         if (cwEl) {
             cwEl.addEventListener('input', handleCwLiveInput);
+        }
+
+        if ('usb' in navigator) {
+            navigator.usb.addEventListener('disconnect', (ev) => {
+                if (catUsbDevice && ev.device === catUsbDevice) {
+                    catLog('Cavo USB scollegato.');
+                    handleUnexpectedUsbDisconnect();
+                }
+            });
         }
 
         document.getElementById('fileInput').addEventListener('change', handleImport);
@@ -1508,15 +1521,23 @@
     }
 
     // ==========================================
-    // MOTORE USB CAT (WEB SERIAL + WEBUSB ANDROID) & CW LIVE
+    // MOTORE USB CAT (WEB SERIAL PC + WEBUSB CP2105 ANDROID) & CW LIVE
     // ==========================================
+    function setCatMsg(text, type = '') {
+        const el = document.getElementById('catMsgBar');
+        if (!el) return;
+        if (!text) { el.className = 'cat-msg-bar'; el.textContent = ''; return; }
+        el.className = 'cat-msg-bar ' + type;
+        el.textContent = text;
+    }
+
     function initCatSupportUI() {
         const info = document.getElementById('catSupportInfo');
         if (!info) return;
         if ('serial' in navigator) {
             info.innerHTML = "✅ <b>Web Serial</b> disponibile (PC Desktop). Rilevazione automatica porta USB attiva.";
         } else if ('usb' in navigator) {
-            info.innerHTML = "📱 <b>Modalità Mobile WebUSB</b> disponibile (Android Chrome + cavo OTG). Supporta chip CP210x, FTDI, CH340, CDC-ACM.";
+            info.innerHTML = "📱 <b>Modalità Mobile WebUSB</b> attiva (Chrome Android + OTG, driver diretto CP2105 / FTDI / CH340 / CDC-ACM).";
         } else {
             info.innerHTML = "⚠️ Questo browser non supporta USB Serial/WebUSB (usa Chrome/Edge su PC oppure Chrome su Android con OTG; su iOS non è supportato da Apple).";
         }
@@ -1529,7 +1550,7 @@
         const ts = new Date().toLocaleTimeString();
         const rows = (el.textContent === "Monitor CAT pronto..." ? [] : el.textContent.split('\n'));
         rows.push(`[${ts}] ${line}`);
-        if (rows.length > 25) rows.shift();
+        if (rows.length > 35) rows.shift();
         el.textContent = rows.join('\n');
         el.scrollTop = el.scrollHeight;
     }
@@ -1553,7 +1574,7 @@
     function saveCatConfig() {
         catConfig = {
             preset: safeGetVal('catPreset') || 'CUSTOM',
-            baud: parseInt(safeGetVal('catBaud'), 10) || 19200,
+            baud: parseInt(safeGetVal('catBaud'), 10) || 38400,
             protoMode: safeGetVal('catProtoMode') || 'ASCII',
             pollMs: Math.max(250, parseInt(safeGetVal('catPollMs'), 10) || 1000),
             enableFreq: safeGetCheck('catEnableFreq'),
@@ -1607,7 +1628,9 @@
         const freqBadge = document.getElementById('catFreqBadge');
 
         if (badge) {
-            badge.textContent = catConnected ? `CONNESSO (${catTransport === 'webusb' ? 'WebUSB' : 'Serial'})` : "DISCONNESSO";
+            badge.textContent = catConnected
+                ? `CONNESSO (${catTransport === 'webusb' ? 'WebUSB' : 'Serial'})`
+                : "DISCONNESSO";
             badge.className = "cat-status-pill" + (catConnected ? " connected" : "");
         }
         if (cwBadge) {
@@ -1617,6 +1640,17 @@
         if (btnConn) btnConn.style.display = catConnected ? "none" : "block";
         if (btnDisc) btnDisc.style.display = catConnected ? "block" : "none";
         if (freqBadge) freqBadge.style.display = (catConnected && catConfig.enableFreq) ? "inline" : "none";
+    }
+
+    async function usbCtrlOut(dev, request, value, index, data = undefined) {
+        if (!dev || !dev.opened) return;
+        await dev.controlTransferOut({
+            requestType: 'vendor',
+            recipient: 'interface',
+            request: request,
+            value: value,
+            index: index
+        }, data);
     }
 
     async function tryAutoConnectCAT() {
@@ -1642,6 +1676,7 @@
 
     async function connectCAT(silent = false) {
         saveCatConfig();
+        setCatMsg('');
         if (catConnected) return;
         try {
             if ('serial' in navigator) {
@@ -1651,27 +1686,27 @@
                 return;
             }
             if ('usb' in navigator) {
-                const filters = [
-                    { vendorId: 0x10C4 }, // Silicon Labs CP210x (Icom, Yaesu)
-                    { vendorId: 0x0403 }, // FTDI (Elecraft, Kenwood, Yaesu)
-                    { vendorId: 0x1A86 }, // CH340 / CH341
-                    { vendorId: 0x067B }, // Prolific PL2303
-                    { classCode: 0x02 }   // CDC-ACM USB Serial
-                ];
-                let dev;
-                try { dev = await navigator.usb.requestDevice({ filters }); }
-                catch (err) {
-                    if (err && err.name === 'NotFoundError') return;
-                    dev = await navigator.usb.requestDevice({ filters: [] });
-                }
+                const dev = await navigator.usb.requestDevice({
+                    filters: [
+                        { vendorId: 0x10C4, productId: 0xEA70 }, // Silicon Labs CP2105
+                        { vendorId: 0x10C4 },                    // Altri Silicon Labs CP210x
+                        { vendorId: 0x0403 },                    // FTDI
+                        { vendorId: 0x1A86 },                    // CH340 / CH341
+                        { vendorId: 0x067B },                    // Prolific PL2303
+                        { classCode: 0x02 }                      // CDC-ACM USB Serial
+                    ]
+                });
                 await openWebUsbDevice(dev);
                 return;
             }
-            if (!silent) alert("Browser non supportato per USB CAT.\nUsa Chrome/Edge su PC oppure Chrome su Android con adattatore OTG.");
+            if (!silent) {
+                setCatMsg("Browser non supportato per USB CAT. Usa Chrome/Edge su PC o Chrome su Android con OTG.", "err");
+            }
         } catch (err) {
             if (err && err.name === 'NotFoundError') return;
             catLog("Errore connessione: " + err.message);
-            if (!silent) alert("Errore connessione USB CAT: " + err.message);
+            setCatMsg("❌ " + err.message, "err");
+            if (!silent) alert("Impossibile aprire il dispositivo USB:\n" + err.message);
         }
     }
 
@@ -1684,6 +1719,7 @@
         catSerialWriter = port.writable.getWriter();
         catSerialReader = port.readable.getReader();
         updateCatStatusUI();
+        setCatMsg(`✅ Connesso via Web Serial @ ${catConfig.baud} baud`, 'ok');
         catLog(`Connesso Web Serial @ ${catConfig.baud} baud`);
         showToast("Radio CAT connessa!");
         restartCatPolling();
@@ -1706,82 +1742,83 @@
 
     async function openWebUsbDevice(dev) {
         await dev.open();
-        if (dev.configuration === null) await dev.selectConfiguration(1);
-        let chosenIface = null, epIn = null, epOut = null;
-        for (const iface of dev.configuration.interfaces) {
-            const alt = iface.alternates[0];
-            let iIn = null, iOut = null;
-            for (const ep of alt.endpoints) {
-                if (ep.type === 'bulk' && ep.direction === 'in') iIn = ep.endpointNumber;
-                if (ep.type === 'bulk' && ep.direction === 'out') iOut = ep.endpointNumber;
-            }
-            if (iIn !== null && iOut !== null) {
-                chosenIface = iface.interfaceNumber;
-                epIn = iIn; epOut = iOut;
-                break;
-            }
+        if (dev.configuration === null) {
+            await dev.selectConfiguration(1);
         }
-        if (chosenIface === null) throw new Error("Nessuna interfaccia USB-Seriale compatibile trovata.");
-        await dev.claimInterface(chosenIface);
 
-        await initWebUsbSerialChip(dev, chosenIface, catConfig.baud);
+        const ifaces = dev.configuration.interfaces;
+        catUsbClaimedIfaces = [];
+        await dev.claimInterface(0);
+        catUsbClaimedIfaces.push(0);
+        catUsbIface = 0;
+
+        catUsbEpIn = null;
+        catUsbEpOut = null;
+        const alt0 = ifaces[0].alternate || ifaces[0].alternates[0];
+        for (const ep of alt0.endpoints) {
+            if (ep.type === 'bulk' && ep.direction === 'in') catUsbEpIn = ep.endpointNumber;
+            if (ep.type === 'bulk' && ep.direction === 'out') catUsbEpOut = ep.endpointNumber;
+        }
+
+        // Inizializzazione chip (CP2105 / CP210x secondo procedura verificata su Android)
+        const baudRate = catConfig.baud || 38400;
+        const vid = dev.vendorId;
+        if (vid === 0x10C4) {
+            await usbCtrlOut(dev, 0x00, 0x0001, 0);
+            const baudBuf = new Uint8Array(4);
+            new DataView(baudBuf.buffer).setUint32(0, baudRate, true);
+            try { await usbCtrlOut(dev, 0x1E, 0x0000, 0, baudBuf); } catch (e) { catLog(`Avviso baud Ifc 0: ${e.message}`); }
+            try { await usbCtrlOut(dev, 0x03, 0x0800, 0); } catch (e) {}
+            try { await usbCtrlOut(dev, 0x07, 0x0300, 0); } catch (e) {}
+
+            if (ifaces.length > 1) {
+                try {
+                    await dev.claimInterface(1);
+                    catUsbClaimedIfaces.push(1);
+                    await usbCtrlOut(dev, 0x00, 0x0001, 1);
+                    try { await usbCtrlOut(dev, 0x07, 0x0300, 1); } catch (e) {}
+                } catch (e) {
+                    catLog(`Avviso Ifc 1 non acquisita (${e.message}), uso solo Ifc 0.`);
+                }
+            }
+        } else if (vid === 0x0403) {
+            try { await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x00, value: 0, index: 1 }); } catch (e) {}
+            const div = Math.round(3000000 / baudRate);
+            try { await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x03, value: div & 0xFFFF, index: 1 }); } catch (e) {}
+            try { await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x04, value: 0x0008, index: 1 }); } catch (e) {}
+        } else if (vid === 0x1A86) {
+            try { await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0xA1, value: 0, index: 0 }); } catch (e) {}
+            const factor = 1532620800 / baudRate;
+            let divisor = 3, f = factor;
+            while (f > 0xFFF0 && divisor > 0) { f /= 8; divisor--; }
+            const val = (0x10000 - Math.round(f)) & 0xFF00;
+            try { await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x9A, value: 0x1312, index: val | divisor | 0x80 }); } catch (e) {}
+        } else {
+            const lineCoding = new ArrayBuffer(7);
+            const dv = new DataView(lineCoding);
+            dv.setUint32(0, baudRate, true);
+            dv.setUint8(4, 0); dv.setUint8(5, 0); dv.setUint8(6, 8);
+            try { await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x20, value: 0, index: 0 }, lineCoding); } catch (e) {}
+            try { await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x03, index: 0 }); } catch (e) {}
+        }
 
         catUsbDevice = dev;
-        catUsbIface = chosenIface;
-        catUsbEpIn = epIn;
-        catUsbEpOut = epOut;
         catTransport = 'webusb';
         catConnected = true;
         catKeepReading = true;
         updateCatStatusUI();
-        catLog(`Connesso WebUSB (${dev.productName || 'Radio USB'}) @ ${catConfig.baud} baud`);
+        const devLabel = dev.productName || 'CP2105';
+        setCatMsg(`✅ WebUSB connesso: ${devLabel} (${baudRate} baud)`, 'ok');
+        catLog(`WebUSB connesso: ${devLabel} (Ifc: ${catUsbClaimedIfaces.join(',')}, EP IN:${catUsbEpIn} OUT:${catUsbEpOut})`);
         showToast("Radio CAT WebUSB connessa!");
         restartCatPolling();
         readWebUsbLoop();
     }
 
-    async function initWebUsbSerialChip(dev, iface, baud) {
-        const vid = dev.vendorId;
-        try {
-            if (vid === 0x10C4) {
-                // Silicon Labs CP210x
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x00, value: 0x0001, index: iface });
-                const buf = new ArrayBuffer(4);
-                new DataView(buf).setUint32(0, baud, true);
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x1E, value: 0, index: iface }, buf);
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x03, value: 0x0800, index: iface });
-            } else if (vid === 0x0403) {
-                // FTDI
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x00, value: 0, index: iface + 1 });
-                const div = Math.round(3000000 / baud);
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x03, value: div & 0xFFFF, index: iface + 1 });
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x04, value: 0x0008, index: iface + 1 });
-            } else if (vid === 0x1A86) {
-                // CH340/CH341
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0xA1, value: 0, index: 0 });
-                const factor = 1532620800 / baud;
-                let divisor = 3;
-                let f = factor;
-                while (f > 0xFFF0 && divisor > 0) { f /= 8; divisor--; }
-                const val = (0x10000 - Math.round(f)) & 0xFF00;
-                await dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x9A, value: 0x1312, index: val | divisor | 0x80 });
-            } else {
-                // CDC-ACM standard (SET_LINE_CODING + DTR/RTS)
-                const lineCoding = new ArrayBuffer(7);
-                const dv = new DataView(lineCoding);
-                dv.setUint32(0, baud, true);
-                dv.setUint8(4, 0); dv.setUint8(5, 0); dv.setUint8(6, 8);
-                await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x20, value: 0, index: iface }, lineCoding);
-                await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x03, index: iface });
-            }
-        } catch (e) {
-            catLog("Avviso init chip USB: " + e.message);
-        }
-    }
-
     async function readWebUsbLoop() {
-        try {
-            while (catKeepReading && catUsbDevice && catUsbDevice.opened) {
+        if (catUsbEpIn === null) return;
+        while (catKeepReading && catUsbDevice && catUsbDevice.opened) {
+            try {
                 const res = await catUsbDevice.transferIn(catUsbEpIn, 64);
                 if (res.status === 'ok' && res.data && res.data.byteLength > 0) {
                     let bytes = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
@@ -1791,12 +1828,24 @@
                     }
                     if (bytes.length > 0) handleCatIncomingBytes(bytes);
                 }
+            } catch (e) {
+                if (catKeepReading) {
+                    await new Promise(r => setTimeout(r, 50));
+                } else {
+                    break;
+                }
             }
-        } catch (err) {
-            if (catKeepReading) catLog("RX WebUSB interrotto: " + err.message);
-        } finally {
-            if (catConnected && catTransport === 'webusb') disconnectCAT();
         }
+    }
+
+    function handleUnexpectedUsbDisconnect() {
+        catKeepReading = false;
+        catConnected = false;
+        if (catPollTimer) { clearInterval(catPollTimer); catPollTimer = null; }
+        catCwQueue = []; catCwSending = false;
+        catUsbDevice = null; catUsbClaimedIfaces = []; catTransport = null;
+        updateCatStatusUI();
+        setCatMsg("⚠️ Cavo USB scollegato.", "err");
     }
 
     async function disconnectCAT() {
@@ -1815,13 +1864,20 @@
         } catch (e) {}
         try {
             if (catUsbDevice && catUsbDevice.opened) {
-                await catUsbDevice.releaseInterface(catUsbIface);
+                for (const ifc of catUsbClaimedIfaces) {
+                    if (catUsbDevice.vendorId === 0x10C4) {
+                        try { await usbCtrlOut(catUsbDevice, 0x07, 0x0300, ifc); } catch (e) {}
+                        try { await usbCtrlOut(catUsbDevice, 0x00, 0x0000, ifc); } catch (e) {}
+                    }
+                    try { await catUsbDevice.releaseInterface(ifc); } catch (e) {}
+                }
                 await catUsbDevice.close();
             }
         } catch (e) {}
         catSerialPort = null; catSerialReader = null; catSerialWriter = null;
-        catUsbDevice = null; catTransport = null;
+        catUsbDevice = null; catUsbClaimedIfaces = []; catTransport = null;
         updateCatStatusUI();
+        setCatMsg('');
         catLog("Disconnesso.");
     }
 
@@ -1832,7 +1888,7 @@
                 await catSerialWriter.write(uint8Arr);
                 return true;
             }
-            if (catTransport === 'webusb' && catUsbDevice) {
+            if (catTransport === 'webusb' && catUsbDevice && catUsbEpOut !== null) {
                 await catUsbDevice.transferOut(catUsbEpOut, uint8Arr);
                 return true;
             }
