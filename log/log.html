@@ -69,7 +69,8 @@
         .snapshot-list { list-style: none; padding: 0; margin: 10px 0; max-height: 200px; overflow-y: auto; background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 4px; }
         .snapshot-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #555; font-size: 0.9em; color: var(--text-color); }
         
-        #dupeAlert { font-size: 0.9em; font-weight: bold; min-height: 18px; margin-bottom: 5px; }
+        #dupeAlert { font-size: 0.9em; font-weight: bold; min-height: 18px; margin-bottom: 2px; }
+        #callHistoryAlert { font-size: 0.85em; font-weight: bold; color: #e67e22; margin-bottom: 5px; }
         .qrb-info { font-size: 0.8em; color: #17a2b8; font-weight: bold; margin-top: -3px; display: block; }
         .advanced-toggle { text-align: center; font-size: 0.8em; color: #3498db; cursor: pointer; margin: 5px 0; text-decoration: underline; }
         #advancedFields { display: none; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 4px; margin-bottom: 10px; border: 1px dashed #aaa; }
@@ -222,6 +223,21 @@
                 <div class="col"><label class="contest-label">ASSISTITO</label><select id="c_assisted"><option>NON-ASSISTED</option><option>ASSISTED</option></select></div>
             </div>
             <button class="btn-orange" onclick="saveContestMeta()" style="width:100%; margin-top:5px;">💾 SALVA IMPOSTAZIONI CONTEST</button>
+
+            <div style="border-top:1px dashed #e67e22; padding-top:8px; margin-top:10px;">
+                <label class="contest-label">📋 CALL HISTORY (Recupero Scambio Automatico)</label>
+                <div id="chStatusText" style="font-size:0.85em; margin-bottom:6px; color:var(--text-color); opacity:0.9;">Nessun file caricato per questo contest</div>
+                <div class="row">
+                    <div class="col" style="flex:2;">
+                        <button type="button" class="btn-cyan" style="width:100%;" onclick="document.getElementById('callHistoryInput').click()">📂 CARICA CALL HISTORY</button>
+                        <input type="file" id="callHistoryInput" accept=".txt,.csv,.chf,text/plain,text/csv" style="display:none;" onchange="handleCallHistoryImport(this)">
+                    </div>
+                    <div class="col" style="flex:1;">
+                        <button type="button" id="btnClearCH" class="btn-red" style="width:100%; display:none;" onclick="clearCallHistory()">🗑️ RIMUOVI</button>
+                    </div>
+                </div>
+                <small style="display:block; margin-top:4px; font-size:0.75em; opacity:0.8;">Supporta file N1MM (!!Order!!), CSV o TXT (es. CALL,SCAMBIO). Compila automaticamente "Scambio Ricevuto (DX)".</small>
+            </div>
         </div>
 
         <div class="checkbox-container" style="border:1px solid #3498db; padding:10px; border-radius:4px; margin-bottom:10px;">
@@ -309,7 +325,7 @@
         </div>
         <div class="row"><div class="col"><label>INIZIO (UTC)</label><input type="time" id="timeOn" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div><div class="col"><label>FINE (UTC)</label><input type="time" id="timeOff" oninput="syncLiveQsoData()" onchange="syncLiveQsoData()"></div></div>
         <div id="xmasLiveScoreBox" class="xmas-live-score"></div>
-        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><a id="btnQRZ" class="btn-qrz" target="_blank" rel="noopener noreferrer" onclick="return openQRZ(event)">🔍 QRZ</a></div><div id="dupeAlert"></div></div></div>
+        <div class="row"><div class="col"><label>CALLSIGN</label><div class="call-row"><div class="call-input-wrapper"><input type="text" id="call" placeholder="CALL..." style="text-transform:uppercase; font-weight:bold; font-size:1.4em; border:2px solid #3498db; margin:0; height:42px;" oninput="syncLiveQsoData()"></div><a id="btnQRZ" class="btn-qrz" target="_blank" rel="noopener noreferrer" onclick="return openQRZ(event)">🔍 QRZ</a></div><div id="dupeAlert"></div><div id="callHistoryAlert"></div></div></div>
         
         <div class="hide-in-contest">
             <div class="row"><div class="col"><label>NOME</label><input type="text" id="name"></div><div class="col"><label>QTH</label><input type="text" id="qth"></div></div>
@@ -349,7 +365,7 @@
             </div>
             <div class="row" style="margin-top:5px;">
                 <div class="col"><label id="lblMyRef" style="color:var(--text-color);">TUO REF (SCAMBIO)</label><input type="text" id="myRef" onchange="saveUserData()" style="border: 2px solid #e67e22;"></div>
-                <div class="col"><label id="lblTheirRef" style="color:var(--text-color);">SUO REF (RICEVUTO)</label><input type="text" id="theirRef" style="border: 2px solid #e67e22;"></div>
+                <div class="col"><label id="lblTheirRef" style="color:var(--text-color);">SUO REF (RICEVUTO)</label><input type="text" id="theirRef" oninput="theirRefAutoFilled=false;" style="border: 2px solid #e67e22;"></div>
             </div>
         </div>
 
@@ -503,6 +519,7 @@
     const DB_KEY="HamLog_FINAL_PRO_V6", DRAFT_KEY="HamLog_Draft_V6", USER_DATA_KEY="HamLog_UserData_V7", CONFIG_KEY="HamLog_Config_V6", SNAPSHOT_KEY="HamLog_Snap_V6";
     const META_KEY="HamLog_Meta_V1"; 
     const IMAGE_DB_NAME="HamLog_ImagesDB", IMAGE_STORE_NAME="photos";
+    const CALL_HISTORY_DB_NAME="HamLog_CallHistoryDB", CALL_HISTORY_STORE_NAME="histories";
     const QSL_TEMPLATE_META = "HamLog_QSL_Template_Meta_V3"; 
     const QSL_TEMPLATES_KEY = "HamLog_QSL_Templates_V1"; 
     
@@ -510,7 +527,8 @@
     let qslTemplates = {}; 
     let currentLog="GENERALE"; let editIdx=-1; let qsoStarted=false; 
     let currentPage=1; let rowsPerPage=10; let currentSort={col:null,asc:true}; let activeSearch=null; 
-    let liveCallFilter=""; let map=null; let imageDB=null; 
+    let liveCallFilter=""; let map=null; let imageDB=null;
+    let callHistoryDB=null; let activeCallHistory={}; let activeCallHistoryCount=0; let theirRefAutoFilled=false;
     let currentViewBlob = null;
     let toastTimer = null;
     let lastLiveScoreState = "";
@@ -656,6 +674,7 @@
         loadConfigState(); renderUI(); loadDraft(); updateQRZLink(); renderSnapshots();
         setInterval(updateXmasLiveScore, 1000);
         try { initImageDB(); } catch(e) { console.error("ImageDB:", e); }
+        try { initCallHistoryDB(); } catch(e) { console.error("CallHistoryDB:", e); }
     };
 
     function msg(t){document.getElementById('statusMsg').innerText=t;setTimeout(()=>document.getElementById('statusMsg').innerText="Log Radio",3000);}
@@ -706,6 +725,254 @@
         const c = safeGetVal('call').trim();
         if (c.length === 0) myRef.value = "";
         else if (myRef.value.trim() === "") myRef.value = getNextContestSerial();
+    }
+
+    // ==========================================
+    // GESTIONE CALL HISTORY PER CONTEST (IndexedDB)
+    // ==========================================
+    function initCallHistoryDB() {
+        if (!window.indexedDB) return;
+        const req = indexedDB.open(CALL_HISTORY_DB_NAME, 1);
+        req.onupgradeneeded = function(e) {
+            if (!e.target.result.objectStoreNames.contains(CALL_HISTORY_STORE_NAME)) {
+                e.target.result.createObjectStore(CALL_HISTORY_STORE_NAME, { keyPath: "logName" });
+            }
+        };
+        req.onsuccess = function(e) {
+            callHistoryDB = e.target.result;
+            loadCallHistoryForCurrentLog();
+        };
+    }
+
+    function saveCallHistoryToDB(logName, fileName, entries, count) {
+        return new Promise((resolve, reject) => {
+            if (!callHistoryDB) return reject(new Error("Database Call History non pronto"));
+            const tx = callHistoryDB.transaction([CALL_HISTORY_STORE_NAME], "readwrite");
+            const req = tx.objectStore(CALL_HISTORY_STORE_NAME).put({ logName, fileName, entries, count });
+            req.onsuccess = () => resolve();
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
+    function getCallHistoryFromDB(logName) {
+        return new Promise((resolve) => {
+            if (!callHistoryDB) return resolve(null);
+            const tx = callHistoryDB.transaction([CALL_HISTORY_STORE_NAME], "readonly");
+            const req = tx.objectStore(CALL_HISTORY_STORE_NAME).get(logName);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        });
+    }
+
+    function deleteCallHistoryFromDB(logName) {
+        return new Promise((resolve) => {
+            if (!callHistoryDB) return resolve();
+            const tx = callHistoryDB.transaction([CALL_HISTORY_STORE_NAME], "readwrite");
+            const req = tx.objectStore(CALL_HISTORY_STORE_NAME).delete(logName);
+            req.onsuccess = () => resolve();
+            req.onerror = () => resolve();
+        });
+    }
+
+    function parseCallHistoryText(text) {
+        const cleanText = String(text || "").replace(/^\uFEFF/, "");
+        const lines = cleanText.split(/\r?\n/);
+        const entries = {};
+        let orderCols = null;
+        let callIdx = 0;
+        let exchIdxs = [];
+        let nameIdx = -1;
+        let noteIdx = -1;
+        let locIdx = -1;
+        let delimiter = null;
+
+        const stripQuotes = s => String(s || "").trim().replace(/^["']|["']$/g, "").trim();
+
+        const setupColumns = (cols) => {
+            const lower = cols.map(c => stripQuotes(c).toLowerCase());
+            let cIdx = lower.findIndex(c => c === 'call' || c === 'callsign' || c === 'nominativo' || c === 'station');
+            if (cIdx === -1) cIdx = 0;
+            callIdx = cIdx;
+
+            nameIdx = lower.findIndex(c => c === 'name' || c === 'nome' || c === 'op');
+            noteIdx = lower.findIndex(c => c === 'usertext' || c === 'comment' || c === 'note' || c === 'misc' || c === 'club');
+            locIdx = lower.findIndex(c => c === 'loc1' || c === 'grid' || c === 'gridsquare' || c === 'locator');
+
+            exchIdxs = [];
+            const exch1 = lower.findIndex(c => c === 'exch1' || c === 'exch' || c === 'exchange' || c === 'scambio');
+            const exch2 = lower.findIndex(c => c === 'exch2');
+            if (exch1 !== -1) {
+                exchIdxs.push(exch1);
+                if (exch2 !== -1) exchIdxs.push(exch2);
+            } else {
+                const priorityNames = ['sect', 'section', 'state', 'prov', 'provincia', 'zone', 'zona', 'cqz', 'ituz', 'ck', 'nr', 'number', 'member', 'club', 'misc', 'loc1', 'grid', 'locator'];
+                for (const p of priorityNames) {
+                    const idx = lower.findIndex(c => c === p);
+                    if (idx !== -1 && idx !== callIdx) {
+                        exchIdxs.push(idx);
+                        break;
+                    }
+                }
+                if (exchIdxs.length === 0) {
+                    const fallbackIdx = lower.findIndex((c, idx) => idx !== callIdx && c !== '');
+                    if (fallbackIdx !== -1) exchIdxs.push(fallbackIdx);
+                }
+            }
+            orderCols = lower;
+        };
+
+        const splitLine = (line, delim) => (delim === 'WS') ? line.trim().split(/\s+/) : line.split(delim);
+        const detectDelimiter = (line) => {
+            if (line.includes(',')) return ',';
+            if (line.includes(';')) return ';';
+            if (line.includes('\t')) return '\t';
+            return 'WS';
+        };
+
+        for (let rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+
+            if (/^!!order!!/i.test(line)) {
+                delimiter = (line.includes(';') && !line.includes(',')) ? ';' : ',';
+                setupColumns(line.split(delimiter).slice(1));
+                continue;
+            }
+            if (line.startsWith('!!') || line.startsWith(';')) continue;
+
+            if (!delimiter) delimiter = detectDelimiter(line);
+            const parts = splitLine(line, delimiter);
+            if (parts.length < 2) continue;
+
+            const firstCell = stripQuotes(parts[0]).toUpperCase();
+            if (!orderCols && Object.keys(entries).length === 0 && ['CALL', 'CALLSIGN', 'NOMINATIVO', 'STATION'].includes(firstCell)) {
+                setupColumns(parts);
+                continue;
+            }
+
+            const call = stripQuotes(parts[callIdx]).toUpperCase();
+            if (!call || call.length < 2) continue;
+
+            let exch = "";
+            if (orderCols && exchIdxs.length > 0) {
+                exch = exchIdxs.map(i => stripQuotes(parts[i])).filter(Boolean).join(' ').toUpperCase();
+            } else {
+                exch = stripQuotes(parts[1]).toUpperCase();
+            }
+
+            const nameVal = (nameIdx !== -1 && parts[nameIdx]) ? stripQuotes(parts[nameIdx]) : "";
+            const noteVal = (noteIdx !== -1 && parts[noteIdx] && !exchIdxs.includes(noteIdx)) ? stripQuotes(parts[noteIdx]) : "";
+            const locVal = (locIdx !== -1 && parts[locIdx]) ? stripQuotes(parts[locIdx]).toUpperCase() : "";
+            const extraInfo = (!orderCols && parts.length > 2)
+                ? parts.slice(2).map(stripQuotes).filter(Boolean).join(' ')
+                : [nameVal, noteVal].filter(Boolean).join(' - ');
+
+            if (exch || extraInfo || locVal) {
+                entries[call] = { exch, name: nameVal, grid: locVal, info: extraInfo };
+            }
+        }
+
+        return entries;
+    }
+
+    function updateCallHistoryStatusUI() {
+        const statusEl = document.getElementById('chStatusText');
+        const clearBtn = document.getElementById('btnClearCH');
+        if (!statusEl || !clearBtn) return;
+
+        const m = logMeta[currentLog] || {};
+        if (activeCallHistoryCount > 0) {
+            const fname = m.chFileName || "Call History";
+            statusEl.innerHTML = `✅ Caricato: <b>${fname}</b> (${activeCallHistoryCount.toLocaleString('it-IT')} nominativi)`;
+            clearBtn.style.display = 'block';
+        } else if (m.chCount > 0 && !callHistoryDB) {
+            statusEl.innerHTML = `⏳ Caricamento: <b>${m.chFileName || 'Call History'}</b> (${m.chCount.toLocaleString('it-IT')} nominativi)...`;
+            clearBtn.style.display = 'block';
+        } else {
+            statusEl.innerText = "Nessun file caricato per questo contest";
+            clearBtn.style.display = 'none';
+        }
+    }
+
+    async function loadCallHistoryForCurrentLog() {
+        activeCallHistory = {};
+        activeCallHistoryCount = 0;
+        const targetLog = currentLog;
+        if (isContestMode() && callHistoryDB) {
+            const rec = await getCallHistoryFromDB(targetLog);
+            if (targetLog !== currentLog) return;
+            if (rec && rec.entries) {
+                activeCallHistory = rec.entries;
+                activeCallHistoryCount = rec.count || Object.keys(rec.entries).length;
+                if (!logMeta[targetLog]) logMeta[targetLog] = { isContest: true };
+                logMeta[targetLog].chFileName = rec.fileName || logMeta[targetLog].chFileName || "Call History";
+                logMeta[targetLog].chCount = activeCallHistoryCount;
+            }
+        }
+        updateCallHistoryStatusUI();
+        if (editIdx === -1 && safeGetVal('call').trim()) {
+            autoFillQSO();
+        }
+    }
+
+    function handleCallHistoryImport(input) {
+        if (!input || !input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = async function(ev) {
+            try {
+                const entries = parseCallHistoryText(ev.target.result);
+                const count = Object.keys(entries).length;
+                if (count === 0) {
+                    alert("Nessun nominativo valido trovato nel file.\nVerifica che sia un Call History N1MM (!!Order!!) oppure un file CSV/TXT nel formato CALL,SCAMBIO.");
+                    return;
+                }
+                activeCallHistory = entries;
+                activeCallHistoryCount = count;
+                if (!logMeta[currentLog]) logMeta[currentLog] = { isContest: true };
+                logMeta[currentLog].chFileName = file.name;
+                logMeta[currentLog].chCount = count;
+                saveMeta();
+
+                try {
+                    await saveCallHistoryToDB(currentLog, file.name, entries, count);
+                } catch (dbErr) {
+                    console.error("Salvataggio Call History su IndexedDB fallito:", dbErr);
+                }
+
+                updateCallHistoryStatusUI();
+                showToast(`Call History caricato: ${count} nominativi!`);
+                if (editIdx === -1 && safeGetVal('call').trim()) {
+                    autoFillQSO();
+                }
+            } catch (err) {
+                alert("Errore lettura Call History: " + err.message);
+            } finally {
+                input.value = '';
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    async function clearCallHistory() {
+        if (!confirm("Rimuovere il Call History da questo contest?")) return;
+        activeCallHistory = {};
+        activeCallHistoryCount = 0;
+        await deleteCallHistoryFromDB(currentLog);
+        if (logMeta[currentLog]) {
+            delete logMeta[currentLog].chFileName;
+            delete logMeta[currentLog].chCount;
+            saveMeta();
+        }
+        const chAlert = document.getElementById('callHistoryAlert');
+        if (chAlert) chAlert.innerText = "";
+        if (theirRefAutoFilled) {
+            const refInput = document.getElementById('theirRef');
+            if (refInput) refInput.value = "";
+            theirRefAutoFilled = false;
+        }
+        updateCallHistoryStatusUI();
+        showToast("Call History rimosso!");
     }
 
     function saveLogSpecificSettings() {
@@ -795,14 +1062,46 @@
         const qthInput = document.getElementById('qth');
         const locInput = document.getElementById('gridsquare');
         const refInput = document.getElementById('theirRef');
+        const chAlert = document.getElementById('callHistoryAlert');
 
         if (!searchCall) {
             if (nameInput) nameInput.value = "";
             if (qthInput) qthInput.value = "";
             if (locInput) locInput.value = "";
             if (refInput) refInput.value = "";
+            if (chAlert) chAlert.innerText = "";
+            theirRefAutoFilled = false;
             calcQRB();
             return;
+        }
+
+        // In modalità Contest con Call History caricato: recupero scambio dall'elenco
+        if (isContestMode() && activeCallHistoryCount > 0) {
+            const chEntry = activeCallHistory[searchCall];
+            if (chEntry) {
+                if (refInput && chEntry.exch && refInput.value !== chEntry.exch) {
+                    refInput.value = chEntry.exch;
+                    refInput.style.transition = 'none';
+                    refInput.style.backgroundColor = 'var(--highlight)';
+                    setTimeout(() => { refInput.style.transition = 'background-color 0.6s ease'; refInput.style.backgroundColor = 'var(--input-bg)'; }, 50);
+                }
+                if (chEntry.exch) theirRefAutoFilled = true;
+                if (nameInput && chEntry.name) nameInput.value = chEntry.name;
+                if (locInput && chEntry.grid) { locInput.value = chEntry.grid; calcQRB(); }
+                if (chAlert) {
+                    const infoPart = chEntry.info ? ` (${chEntry.info})` : "";
+                    chAlert.innerText = `📋 Call History: ${chEntry.exch || '-'}${infoPart}`;
+                }
+            } else {
+                if (chAlert) chAlert.innerText = "";
+                if (theirRefAutoFilled && refInput) {
+                    refInput.value = "";
+                    theirRefAutoFilled = false;
+                }
+            }
+            return;
+        } else if (chAlert) {
+            chAlert.innerText = "";
         }
 
         let matchFound = false;
@@ -958,6 +1257,7 @@
         currentLog = val; 
         currentPage = 1; activeSearch = null; document.getElementById('searchInput').value = ''; 
         resetForm(true); 
+        loadCallHistoryForCurrentLog();
         renderUI();
     }
     
@@ -965,8 +1265,8 @@
         const isSystemLog = (currentLog === "GENERALE"); 
         const message = isSystemLog ? "SVUOTARE il log "+currentLog+"?" : "Eliminare definitivamente "+currentLog+"?"; 
         if (confirm(message)) { 
-            if (isSystemLog) { db[currentLog] = []; } else { delete db[currentLog]; if(logMeta[currentLog]) { delete logMeta[currentLog]; saveMeta(); } if(qslTemplates[currentLog]) { delete qslTemplates[currentLog]; saveQslTemplatesDB(); } currentLog = "GENERALE"; }
-            saveDB(); resetForm(true); renderUI(); 
+            if (isSystemLog) { db[currentLog] = []; } else { const logToDel = currentLog; delete db[logToDel]; deleteCallHistoryFromDB(logToDel); if(logMeta[logToDel]) { delete logMeta[logToDel]; saveMeta(); } if(qslTemplates[logToDel]) { delete qslTemplates[logToDel]; saveQslTemplatesDB(); } currentLog = "GENERALE"; }
+            saveDB(); resetForm(true); loadCallHistoryForCurrentLog(); renderUI(); 
         } 
     }
     
@@ -983,7 +1283,7 @@
             }
 
             if(isC) { logMeta[n].isContest = true; logMeta[n].name = "CQ-TEST"; logMeta[n].op = "SINGLE-OP"; logMeta[n].band = "ALL"; logMeta[n].mode = "MIXED"; logMeta[n].power = "LOW"; logMeta[n].exchType = "SERIAL"; logMeta[n].fixedVal = ""; } 
-            saveMeta(); currentLog=n; saveDB(); resetForm(true); renderUI(); 
+            saveMeta(); currentLog=n; saveDB(); resetForm(true); loadCallHistoryForCurrentLog(); renderUI(); 
             document.getElementById('createLogArea').style.display='none'; document.getElementById('newLogName').value = ""; if(isCBox) isCBox.checked = false; document.getElementById('newLogTemplate').value = "STD"; 
         } else if(db[n]) alert("Log già esistente!"); 
     }
@@ -1057,7 +1357,7 @@
         
         updateFormVisibility();
         updateXmasLiveScore();
-        if(isContestMode() && logMeta[currentLog]) { const mc = logMeta[currentLog]; const cName = document.getElementById('c_name'); if(cName) cName.value = mc.name || "CQ-TEST"; const cExch = document.getElementById('c_exchType'); if(cExch) cExch.value = mc.exchType || "SERIAL"; const cFix = document.getElementById('c_fixedVal'); if(cFix) cFix.value = mc.fixedVal || ""; toggleExchInput(); }
+        if(isContestMode() && logMeta[currentLog]) { const mc = logMeta[currentLog]; const cName = document.getElementById('c_name'); if(cName) cName.value = mc.name || "CQ-TEST"; const cExch = document.getElementById('c_exchType'); if(cExch) cExch.value = mc.exchType || "SERIAL"; const cFix = document.getElementById('c_fixedVal'); if(cFix) cFix.value = mc.fixedVal || ""; toggleExchInput(); updateCallHistoryStatusUI(); }
         
         let fullList = (db[currentLog]||[]).map((x,i) => {
             const sc = isXmasLog ? calcXmasPoints(x) : { mins: 0, pts: 0 };
@@ -1296,7 +1596,7 @@
                 db = {}; let pc = 0; 
                 for (let l in iDB) { if(!db[l]) db[l] = []; for (let q of iDB[l]) { if (q.photoData) { savePhotoToDBPromise(q.photoId, base64ToBlob(q.photoData)); delete q.photoData; pc++; } db[l].push(q); } } 
                 if(!db["GENERALE"]) db["GENERALE"] = []; 
-                saveDB(); saveMeta(); renderUI(); 
+                saveDB(); saveMeta(); loadCallHistoryForCurrentLog(); renderUI(); 
                 clearQSLEditorCanvas(); let t = qslTemplates[currentLog]; if (t) { loadQslTemplate(); } else { syncGlobalToQsl(); }
                 alert("Ripristino OK. Foto: "+pc); 
             } catch(err) { alert("Errore di lettura del File Backup. Verifica che sia un file LogRadio valido."); } 
@@ -1366,6 +1666,7 @@
     
     function resetForm(logChanged = false) { 
         ['freq','call','name','qth','gridsquare','note','theirRef','timeOn','timeOff'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+        theirRefAutoFilled = false;
         
         const type = logMeta[currentLog]?.type || "STD";
         const m = logMeta[currentLog] || {};
@@ -1390,7 +1691,9 @@
         const mumbleEl = document.getElementById('mumbleSystem'); 
         if(mumbleEl) mumbleEl.value = 'PC';
         
-        document.getElementById('dupeAlert').innerText = ''; document.getElementById('qrbCalc').innerText = '';
+        document.getElementById('dupeAlert').innerText = '';
+        const chAlert = document.getElementById('callHistoryAlert'); if(chAlert) chAlert.innerText = '';
+        document.getElementById('qrbCalc').innerText = '';
         tempOriginalBlob = null; loadedOriginalBlob = null; syncRST(); qsoStarted=false; 
         
         // Imposta la data prendendola dalla configurazione del modello (se esiste) o usa quella odierna
@@ -1412,7 +1715,8 @@
     }
 
     function loadEdit(i) { 
-        editIdx = i; const q = db[currentLog][i]; 
+        editIdx = i; theirRefAutoFilled = false; const q = db[currentLog][i]; 
+        const chAlert = document.getElementById('callHistoryAlert'); if(chAlert) chAlert.innerText = '';
         document.getElementById('date').value = q.date; document.getElementById('freq').value = q.freq||''; document.getElementById('timeOn').value = q.timeOn||q.time; document.getElementById('timeOff').value = q.timeOff||q.timeOn; document.getElementById('call').value = q.call; document.getElementById('name').value = q.name||""; document.getElementById('qth').value = q.qth||""; document.getElementById('band').value = q.band; document.getElementById('mode').value = q.mode; document.getElementById('rstS').value = q.rstS; document.getElementById('rstR').value = q.rstR; document.getElementById('gridsquare').value = q.gridsquare||""; document.getElementById('note').value = q.note||""; document.getElementById('myRef').value = q.myRef||""; document.getElementById('theirRef').value = q.theirRef||""; 
         const keyEl = document.getElementById('keyType'); if(keyEl) keyEl.value = q.keyType||"Straight Key"; 
         const mumbleEl = document.getElementById('mumbleSystem'); if(mumbleEl) mumbleEl.value = q.mumbleSystem||"PC";
