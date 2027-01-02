@@ -697,6 +697,16 @@
     function loadMeta() { try { logMeta = JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch(e){ logMeta={}; } }
     function saveMeta() { localStorage.setItem(META_KEY, JSON.stringify(logMeta)); }
     function isContestMode() { return logMeta[currentLog] && logMeta[currentLog].isContest; }
+    function isContestSerialMode() { return Boolean(isContestMode() && ((logMeta[currentLog]?.exchType || "SERIAL") === "SERIAL")); }
+    function getNextContestSerial() { return String((db[currentLog] || []).length + 1).padStart(3, '0'); }
+    function syncContestSerial() {
+        if (editIdx !== -1 || !isContestSerialMode()) return;
+        const myRef = document.getElementById('myRef');
+        if (!myRef) return;
+        const c = safeGetVal('call').trim();
+        if (c.length === 0) myRef.value = "";
+        else if (myRef.value.trim() === "") myRef.value = getNextContestSerial();
+    }
 
     function saveLogSpecificSettings() {
         if(!logMeta[currentLog]) logMeta[currentLog] = {};
@@ -748,19 +758,24 @@
         const c = safeGetVal('call').trim();
         const tOn = document.getElementById('timeOn');
         const tOff = document.getElementById('timeOff');
+        const myRef = document.getElementById('myRef');
         if(c.length === 0) {
             qsoStarted = false;
             if(editIdx === -1) {
                 if(tOn) tOn.value = "";
                 if(tOff) tOff.value = "";
+                if(isContestSerialMode() && myRef) myRef.value = "";
                 syncLiveQsoData();
             }
             return;
         }
         if(editIdx === -1 && (!qsoStarted || (tOn && tOn.value === ""))) { if(tOn) tOn.value = getUTCTime(); qsoStarted = true; syncLiveQsoData(); }
         if(editIdx === -1 && isContestMode()) {
-            const m = logMeta[currentLog]; const myRef = document.getElementById('myRef');
-            if(myRef && myRef.value === "") { if (m.exchType === "FIXED") myRef.value = m.fixedVal || ""; else myRef.value = String((db[currentLog]||[]).length + 1).padStart(3, '0'); }
+            const m = logMeta[currentLog];
+            if(myRef && myRef.value.trim() === "") {
+                if (m.exchType === "FIXED") myRef.value = m.fixedVal || "";
+                else myRef.value = getNextContestSerial();
+            }
         }
     }
 
@@ -942,7 +957,7 @@
         if(editIdx !== -1) cancelEdit(); 
         currentLog = val; 
         currentPage = 1; activeSearch = null; document.getElementById('searchInput').value = ''; 
-        resetForm(); 
+        resetForm(true); 
         renderUI();
     }
     
@@ -951,7 +966,7 @@
         const message = isSystemLog ? "SVUOTARE il log "+currentLog+"?" : "Eliminare definitivamente "+currentLog+"?"; 
         if (confirm(message)) { 
             if (isSystemLog) { db[currentLog] = []; } else { delete db[currentLog]; if(logMeta[currentLog]) { delete logMeta[currentLog]; saveMeta(); } if(qslTemplates[currentLog]) { delete qslTemplates[currentLog]; saveQslTemplatesDB(); } currentLog = "GENERALE"; }
-            saveDB(); resetForm(); renderUI(); 
+            saveDB(); resetForm(true); renderUI(); 
         } 
     }
     
@@ -968,7 +983,7 @@
             }
 
             if(isC) { logMeta[n].isContest = true; logMeta[n].name = "CQ-TEST"; logMeta[n].op = "SINGLE-OP"; logMeta[n].band = "ALL"; logMeta[n].mode = "MIXED"; logMeta[n].power = "LOW"; logMeta[n].exchType = "SERIAL"; logMeta[n].fixedVal = ""; } 
-            saveMeta(); currentLog=n; saveDB(); resetForm(); renderUI(); 
+            saveMeta(); currentLog=n; saveDB(); resetForm(true); renderUI(); 
             document.getElementById('createLogArea').style.display='none'; document.getElementById('newLogName').value = ""; if(isCBox) isCBox.checked = false; document.getElementById('newLogTemplate').value = "STD"; 
         } else if(db[n]) alert("Log già esistente!"); 
     }
@@ -979,7 +994,13 @@
             m.name = safeGetVal('c_name'); m.op = safeGetVal('c_op'); m.band = safeGetVal('c_band'); m.mode = safeGetVal('c_mode'); m.power = safeGetVal('c_power'); m.assisted = safeGetVal('c_assisted'); m.exchType = safeGetVal('c_exchType'); m.fixedVal = safeGetVal('c_fixedVal').toUpperCase();
             if(m.exchType === "FIXED" && m.fixedVal.trim() === "") { alert("ATTENZIONE: Hai scelto 'Dato Fisso' ma non hai inserito nessun valore!"); return; }
             saveMeta(); showToast("Impostazioni Salvate!");
-            if(editIdx === -1) { const myRefField = document.getElementById('myRef'); if (myRefField) { if (m.exchType === "FIXED") myRefField.value = m.fixedVal; else myRefField.value = String((db[currentLog]||[]).length + 1).padStart(3, '0'); } }
+            if(editIdx === -1) {
+                const myRefField = document.getElementById('myRef');
+                if (myRefField) {
+                    if (m.exchType === "FIXED") myRefField.value = m.fixedVal;
+                    else myRefField.value = safeGetVal('call').trim() ? getNextContestSerial() : "";
+                }
+            }
             renderUI();
         } catch(e) { alert("Errore: " + e.message); }
     }
@@ -1343,11 +1364,25 @@
     function checkDupe() { const c = document.getElementById('call').value.trim().toUpperCase(); const alert = document.getElementById('dupeAlert'); if(c.length < 3) { alert.innerText=""; return; } const matches = (db[currentLog]||[]).filter(q => q.call === c); if(matches.length > 0) { alert.innerText=`⚠️ GIÀ COLLEGATO`; alert.style.color="var(--dupe-old)"; } else { alert.innerText="✨ NEW ONE"; alert.style.color="var(--dupe-new)"; } }
     function calcQRB() { const my = document.getElementById('myLocator').value.toUpperCase(); const dx = document.getElementById('gridsquare').value.toUpperCase(); const out = document.getElementById('qrbCalc'); if(my.length < 4 || dx.length < 4) { out.innerText=""; return; } try { const p1=loc2latlon(my), p2=loc2latlon(dx); const R=6371; const dLat=(p2.lat-p1.lat)*Math.PI/180; const dLon=(p2.lon-p1.lon)*Math.PI/180; const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(p1.lat*Math.PI/180)*Math.cos(p2.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2); const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); const dist=Math.round(R*c); const y=Math.sin(dLon)*Math.cos(p2.lat*Math.PI/180); const x=Math.cos(p1.lat*Math.PI/180)*Math.sin(p2.lat*Math.PI/180)-Math.sin(p1.lat*Math.PI/180)*Math.cos(p2.lat*Math.PI/180)*Math.cos(dLon); const brg=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360); out.innerText = `📡 QRB: ${dist} km | AZ: ${brg}°`; } catch(e) { out.innerText = "Err Loc"; } }
     
-    function resetForm() { 
+    function resetForm(logChanged = false) { 
         ['freq','call','name','qth','gridsquare','note','theirRef','timeOn','timeOff'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
         
         const type = logMeta[currentLog]?.type || "STD";
         const m = logMeta[currentLog] || {};
+
+        const myRefEl = document.getElementById('myRef');
+        if (myRefEl) {
+            if (isContestSerialMode()) {
+                myRefEl.value = '';
+            } else if (isContestMode()) {
+                myRefEl.value = m.fixedVal || '';
+            } else if (logChanged) {
+                try {
+                    const ud = JSON.parse(localStorage.getItem(USER_DATA_KEY));
+                    myRefEl.value = (ud && ud.persRef) ? ud.persRef : '';
+                } catch(e) { myRefEl.value = ''; }
+            }
+        }
 
         const keyEl = document.getElementById('keyType'); 
         if(keyEl) keyEl.value = (type === "KEYNIGHT" && m.knKey) ? m.knKey : 'Straight Key';
@@ -1451,13 +1486,15 @@
 
     function saveUserData() {
         const xmasCatEl = document.querySelector('input[name="xmasCategory"]:checked');
+        let prevData = {};
+        try { prevData = JSON.parse(localStorage.getItem(USER_DATA_KEY)) || {}; } catch(e) { prevData = {}; }
         const data = {
             call:safeGetVal('myCall'), loc:safeGetVal('myLocator'), location:safeGetVal('myLocation'),
             xmasCall:safeGetVal('xmasCall'), xmasEmail:safeGetVal('xmasEmail'), xmasUrl:safeGetVal('xmasUrl'),
             xmasCategory: xmasCatEl ? xmasCatEl.value : "1",
             xmasAutoUpload: document.getElementById('xmasAutoUpload') ? document.getElementById('xmasAutoUpload').checked : true,
             knCall:safeGetVal('knCall'), knEmail:safeGetVal('knEmail'), knUrl:safeGetVal('knUrl'),
-            persRef: safeGetVal('myRef'),
+            persRef: isContestMode() ? (prevData.persRef || "") : safeGetVal('myRef'),
             qslName: safeGetVal('qslName'), qslAddr: safeGetVal('qslAddr'), qslCity: safeGetVal('qslCity'), qslCountry: safeGetVal('qslCountry')
         };
         localStorage.setItem(USER_DATA_KEY, JSON.stringify(data));
@@ -1480,7 +1517,7 @@
                 s('xmasAutoUpload').checked = Boolean(d.xmasAutoUpload);
             }
             if(s('knCall')) s('knCall').value=d.knCall||""; if(s('knEmail')) s('knEmail').value=d.knEmail||""; if(s('knUrl') && d.knUrl) s('knUrl').value=d.knUrl;
-            if(s('myRef')) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||"";
+            if(s('myRef') && !isContestMode()) s('myRef').value=d.persRef||""; if(s('qslName')) s('qslName').value=d.qslName||"";
             if(s('qslAddr')) s('qslAddr').value=d.qslAddr||""; if(s('qslCity')) s('qslCity').value=d.qslCity||""; if(s('qslCountry')) s('qslCountry').value=d.qslCountry||"";
         }
     }
@@ -1516,7 +1553,7 @@
     }
     
     function saveDraft() { if(editIdx===-1) localStorage.setItem(DRAFT_KEY, JSON.stringify({call:document.getElementById('call').value, freq:document.getElementById('freq').value, band:document.getElementById('band').value, mode:document.getElementById('mode').value})); }
-    function loadDraft() { const d=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(d && editIdx===-1) { document.getElementById('call').value=d.call||""; document.getElementById('freq').value=d.freq||""; } }
+    function loadDraft() { const d=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(d && editIdx===-1) { document.getElementById('call').value=d.call||""; document.getElementById('freq').value=d.freq||""; syncContestSerial(); } }
     function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
     function toggleCreate() { const a=document.getElementById('createLogArea'); a.style.display=(a.style.display==='block')?'none':'block'; }
     function doSearch() { const v=document.getElementById('searchInput').value.trim().toUpperCase(); if(v) { activeSearch=v; currentPage=1; renderUI(); showToast("Filtro: "+v); } }
