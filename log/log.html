@@ -60,6 +60,7 @@
         #createLogArea { display: none; background: #ecf0f1; padding: 10px; margin-top: 10px; border-radius: 5px; color: #333; }
         
         input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select { width: 100%; padding: 10px; margin-bottom: 5px; border: 1px solid var(--input-border); background-color: var(--input-bg) !important; color: var(--input-text) !important; border-radius: 4px; box-sizing: border-box; font-size: 16px; font-weight: bold; }
+        #call.contest-dupe-call { background-color: #c0392b !important; color: #ffffff !important; border-color: #922b21 !important; }
         .row { display: flex; gap: 5px; } .col { flex: 1; }
         label { font-size: 0.75em; font-weight: bold; color: var(--text-color); opacity: 0.8; display:block; margin-bottom:2px; text-transform: uppercase;}
         .call-row { display: flex; gap: 5px; align-items: flex-end; } .call-input-wrapper { flex: 1; }
@@ -332,7 +333,7 @@
         </div>
 
         <div class="row">
-            <div class="col" id="bandCol"><label>BANDA</label><select id="band" oninput="syncLiveQsoData()"><option>160m</option><option>80m</option><option>60m</option><option selected>40m</option><option>30m</option><option>20m</option><option>17m</option><option>15m</option><option>12m</option><option>10m</option><option>6m</option><option>2m</option><option>70cm</option></select></div>
+            <div class="col" id="bandCol"><label>BANDA</label><select id="band" oninput="syncLiveQsoData(); checkDupe()" onchange="checkDupe()"><option>160m</option><option>80m</option><option>60m</option><option selected>40m</option><option>30m</option><option>20m</option><option>17m</option><option>15m</option><option>12m</option><option>10m</option><option>6m</option><option>2m</option><option>70cm</option></select></div>
             <div class="col"><label>MODO</label><select id="mode" onchange="syncRST(); syncLiveQsoData()"><option selected>CW</option><option>SSB</option><option>FT8</option><option>FM</option><option>RTTY</option><option>AM</option></select></div>
         </div>
         <div class="row"><div class="col"><label>RST TX</label><input type="text" id="rstS" value="599" oninput="syncLiveQsoData()"></div><div class="col"><label>RST RX</label><input type="text" id="rstR" value="599"></div></div>
@@ -1053,6 +1054,7 @@
         else if(v>=28.0&&v<=29.7)b="10m"; else if(v>=50.0&&v<=52.0)b="6m"; else if(v>=144.0&&v<=146.0)b="2m"; else if(v>=430)b="70cm";
         const bandEl = document.getElementById('band'); if(b && bandEl) bandEl.value=b;
         syncLiveQsoData();
+        checkDupe();
     }
 
     function autoFillQSO() {
@@ -1247,7 +1249,7 @@
         try {
             if(db[currentLog][i].hasPhoto) deletePhotoFromDB(db[currentLog][i].photoId);
             if(editIdx===i) cancelEdit();
-            db[currentLog].splice(i,1); saveDB(); renderUI();
+            db[currentLog].splice(i,1); saveDB(); renderUI(); checkDupe();
             try { createSnapshot("Del QSO"); } catch(e){}
         } catch(e) { alert("Err Delete"); }
     }
@@ -1359,6 +1361,19 @@
         updateXmasLiveScore();
         if(isContestMode() && logMeta[currentLog]) { const mc = logMeta[currentLog]; const cName = document.getElementById('c_name'); if(cName) cName.value = mc.name || "CQ-TEST"; const cExch = document.getElementById('c_exchType'); if(cExch) cExch.value = mc.exchType || "SERIAL"; const cFix = document.getElementById('c_fixedVal'); if(cFix) cFix.value = mc.fixedVal || ""; toggleExchInput(); updateCallHistoryStatusUI(); }
         
+        const contestSeenBandCalls = new Set();
+        const contestDupeIndices = new Set();
+        if (isContestMode()) {
+            (db[currentLog] || []).forEach((q, idx) => {
+                const cKey = (q.call || "").trim().toUpperCase();
+                const bKey = (q.band || "").trim().toUpperCase();
+                if (!cKey) return;
+                const pair = `${cKey}|${bKey}`;
+                if (contestSeenBandCalls.has(pair)) contestDupeIndices.add(idx);
+                else contestSeenBandCalls.add(pair);
+            });
+        }
+
         let fullList = (db[currentLog]||[]).map((x,i) => {
             const sc = isXmasLog ? calcXmasPoints(x) : { mins: 0, pts: 0 };
             return { ...x, _i: i, _pts: sc.pts, _dur: sc.mins };
@@ -1402,6 +1417,7 @@
         else {
             list.slice((currentPage-1)*rowsPerPage, currentPage*rowsPerPage).forEach(q => {
                 const isEd = (q._i===editIdx); const mediaBtn = q.hasPhoto ? `<button onclick="loadPhotoFromDB(${q.photoId})" style="padding:2px 6px;" title="Vedi QSL">📸</button>` : ''; const exch = (q.myRef || "") + " -> " + (q.theirRef || "");
+                const isContestDupeRow = contestDupeIndices.has(q._i);
                 
                 let rowHTML = `<tr class="${isEd?'edit-row':''}">
                     <td style="white-space:nowrap;">
@@ -1417,7 +1433,7 @@
                 rowHTML += `<td>${q.date}</td>`;
 
                 if (type !== 'MUMBLE') rowHTML += `<td>${q.freq||''}</td>`;
-                rowHTML += `<td style="font-weight:bold">${q.call}</td>`;
+                rowHTML += `<td style="font-weight:bold;${isContestDupeRow ? ' color:var(--dupe-old);' : ''}">${q.call}${isContestDupeRow ? ' <small>(DUPE)</small>' : ''}</td>`;
                 
                 if (type === 'MUMBLE') { rowHTML += `<td><strong style="color:#2980b9;">${q.mumbleSystem || '-'}</strong></td>`; } else { rowHTML += `<td>${q.band}</td>`; }
 
@@ -1661,7 +1677,44 @@
     function initTheme() { const theme=localStorage.getItem('theme')||'light'; document.documentElement.setAttribute('data-theme', theme); }
     function toggleTheme() { const curr=document.documentElement.getAttribute('data-theme'); const next=(curr==='dark')?'light':'dark'; document.documentElement.setAttribute('data-theme',next); localStorage.setItem('theme',next); }
     function syncRST() { const m=document.getElementById('mode').value; const v=(m==="CW"||m==="RTTY")?"599":"59"; document.getElementById('rstS').value=v; document.getElementById('rstR').value=v; }
-    function checkDupe() { const c = document.getElementById('call').value.trim().toUpperCase(); const alert = document.getElementById('dupeAlert'); if(c.length < 3) { alert.innerText=""; return; } const matches = (db[currentLog]||[]).filter(q => q.call === c); if(matches.length > 0) { alert.innerText=`⚠️ GIÀ COLLEGATO`; alert.style.color="var(--dupe-old)"; } else { alert.innerText="✨ NEW ONE"; alert.style.color="var(--dupe-new)"; } }
+    function checkDupe() {
+        const callEl = document.getElementById('call');
+        const c = callEl ? callEl.value.trim().toUpperCase() : "";
+        const alertEl = document.getElementById('dupeAlert');
+        if (callEl) callEl.classList.remove('contest-dupe-call');
+        if (c.length < 3) { if (alertEl) alertEl.innerText = ""; return; }
+        const logList = db[currentLog] || [];
+        const matches = logList.filter((q, idx) => idx !== editIdx && (q.call || "").trim().toUpperCase() === c);
+        if (isContestMode()) {
+            const curBandRaw = safeGetVal('band').trim();
+            const curBand = curBandRaw.toUpperCase();
+            const sameBandMatches = matches.filter(q => (q.band || "").trim().toUpperCase() === curBand);
+            if (sameBandMatches.length > 0) {
+                if (callEl) callEl.classList.add('contest-dupe-call');
+                if (alertEl) {
+                    alertEl.innerText = `⚠️ DUPE SU ${curBandRaw} (già collegato - inserimento consentito)`;
+                    alertEl.style.color = "var(--dupe-old)";
+                }
+            } else if (matches.length > 0) {
+                const otherBands = [...new Set(matches.map(q => q.band).filter(Boolean))].join(', ');
+                if (alertEl) {
+                    alertEl.innerText = `✨ NEW SU ${curBandRaw}${otherBands ? ` (già in: ${otherBands})` : ''}`;
+                    alertEl.style.color = "var(--dupe-new)";
+                }
+            } else {
+                if (alertEl) {
+                    alertEl.innerText = "✨ NEW ONE";
+                    alertEl.style.color = "var(--dupe-new)";
+                }
+            }
+        } else {
+            if (matches.length > 0) {
+                if (alertEl) { alertEl.innerText = `⚠️ GIÀ COLLEGATO`; alertEl.style.color = "var(--dupe-old)"; }
+            } else {
+                if (alertEl) { alertEl.innerText = "✨ NEW ONE"; alertEl.style.color = "var(--dupe-new)"; }
+            }
+        }
+    }
     function calcQRB() { const my = document.getElementById('myLocator').value.toUpperCase(); const dx = document.getElementById('gridsquare').value.toUpperCase(); const out = document.getElementById('qrbCalc'); if(my.length < 4 || dx.length < 4) { out.innerText=""; return; } try { const p1=loc2latlon(my), p2=loc2latlon(dx); const R=6371; const dLat=(p2.lat-p1.lat)*Math.PI/180; const dLon=(p2.lon-p1.lon)*Math.PI/180; const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(p1.lat*Math.PI/180)*Math.cos(p2.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2); const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); const dist=Math.round(R*c); const y=Math.sin(dLon)*Math.cos(p2.lat*Math.PI/180); const x=Math.cos(p1.lat*Math.PI/180)*Math.sin(p2.lat*Math.PI/180)-Math.sin(p1.lat*Math.PI/180)*Math.cos(p2.lat*Math.PI/180)*Math.cos(dLon); const brg=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360); out.innerText = `📡 QRB: ${dist} km | AZ: ${brg}°`; } catch(e) { out.innerText = "Err Loc"; } }
     
     function resetForm(logChanged = false) { 
@@ -1692,6 +1745,7 @@
         if(mumbleEl) mumbleEl.value = 'PC';
         
         document.getElementById('dupeAlert').innerText = '';
+        const callEl = document.getElementById('call'); if(callEl) callEl.classList.remove('contest-dupe-call');
         const chAlert = document.getElementById('callHistoryAlert'); if(chAlert) chAlert.innerText = '';
         document.getElementById('qrbCalc').innerText = '';
         tempOriginalBlob = null; loadedOriginalBlob = null; syncRST(); qsoStarted=false; 
@@ -1703,7 +1757,7 @@
             initDate();
         }
 
-        const c = document.getElementById('call'); if(c) c.focus(); 
+        if(callEl) callEl.focus(); 
         
         const moveLogPanel = document.getElementById('moveLogPanel');
         if (moveLogPanel) moveLogPanel.style.display = 'none';
@@ -1743,6 +1797,7 @@
         if(q.hasPhoto && q.photoId) { getOriginalPhotoFromDBPromise(q.photoId).then(blob => { if(blob) { loadedOriginalBlob = blob; loadBlobToQSLEditor(URL.createObjectURL(blob)); } else { loadDefaultTemplateBg(); } }); } 
         else { loadDefaultTemplateBg(); }
         syncLiveQsoData();
+        checkDupe();
     }
     
     function cancelEdit() { editIdx = -1; document.getElementById('saveBtn').innerText = "SALVA QSO E GENERA QSL"; document.getElementById('saveBtn').className = "btn-blue"; document.getElementById('cancelBtn').style.display = 'none'; resetForm(); clearDraft(); }
@@ -1857,7 +1912,7 @@
     }
     
     function saveDraft() { if(editIdx===-1) localStorage.setItem(DRAFT_KEY, JSON.stringify({call:document.getElementById('call').value, freq:document.getElementById('freq').value, band:document.getElementById('band').value, mode:document.getElementById('mode').value})); }
-    function loadDraft() { const d=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(d && editIdx===-1) { document.getElementById('call').value=d.call||""; document.getElementById('freq').value=d.freq||""; syncContestSerial(); } }
+    function loadDraft() { const d=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(d && editIdx===-1) { document.getElementById('call').value=d.call||""; document.getElementById('freq').value=d.freq||""; syncContestSerial(); checkDupe(); } }
     function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
     function toggleCreate() { const a=document.getElementById('createLogArea'); a.style.display=(a.style.display==='block')?'none':'block'; }
     function doSearch() { const v=document.getElementById('searchInput').value.trim().toUpperCase(); if(v) { activeSearch=v; currentPage=1; renderUI(); showToast("Filtro: "+v); } }
